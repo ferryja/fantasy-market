@@ -44,6 +44,92 @@ function throwDatabaseError(operation: string, error: { message: string } | null
   }
 }
 
+export interface LatestAdpRow {
+  sleeperPlayerId: string;
+  fullName: string;
+  position: string;
+  team: string | null;
+  adp: number;
+  snapshotAt: string;
+}
+
+interface LatestAdpOptions {
+  season: number;
+  sourceSlug?: string;
+}
+
+interface JoinedSnapshotRow {
+  adp: number | string;
+  snapshot_at: string;
+  players:
+    | {
+        sleeper_id: string;
+        full_name: string;
+        position: string;
+        team: string | null;
+      }
+    | Array<{
+        sleeper_id: string;
+        full_name: string;
+        position: string;
+        team: string | null;
+      }>;
+}
+
+export async function getLatestAdpSnapshot(
+  client: SupabaseClient,
+  { season, sourceSlug = "sleeper-half-ppr" }: LatestAdpOptions,
+): Promise<LatestAdpRow[]> {
+  const { data: source, error: sourceError } = await client
+    .from("adp_sources")
+    .select("id")
+    .eq("slug", sourceSlug)
+    .single();
+  throwDatabaseError(`Failed to load ADP source ${sourceSlug}`, sourceError);
+  if (!source) {
+    throw new Error(`ADP source not found: ${sourceSlug}`);
+  }
+
+  const { data: latest, error: latestError } = await client
+    .from("adp_snapshots")
+    .select("snapshot_at")
+    .eq("source_id", source.id)
+    .eq("season", season)
+    .order("snapshot_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  throwDatabaseError("Failed to load the latest ADP snapshot", latestError);
+  if (!latest) {
+    return [];
+  }
+
+  const { data, error } = await client
+    .from("adp_snapshots")
+    .select(
+      "adp,snapshot_at,players!inner(sleeper_id,full_name,position,team)",
+    )
+    .eq("source_id", source.id)
+    .eq("season", season)
+    .eq("snapshot_at", latest.snapshot_at)
+    .order("adp", { ascending: true });
+  throwDatabaseError("Failed to load ADP snapshot rows", error);
+
+  return ((data ?? []) as unknown as JoinedSnapshotRow[]).map((row) => {
+    const player = Array.isArray(row.players) ? row.players[0] : row.players;
+    if (!player) {
+      throw new Error("ADP snapshot row is missing joined player metadata");
+    }
+    return {
+      sleeperPlayerId: player.sleeper_id,
+      fullName: player.full_name,
+      position: player.position,
+      team: player.team,
+      adp: Number(row.adp),
+      snapshotAt: row.snapshot_at,
+    };
+  });
+}
+
 export function createSupabaseAdpRepository(
   client: SupabaseClient,
 ): AdpSnapshotRepository {
