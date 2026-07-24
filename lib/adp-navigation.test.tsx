@@ -1,0 +1,22 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+import { AdpNavigation } from "../app/components/adp-navigation";
+import { resolveAdpView } from "./adp-view";
+
+describe("AdpNavigation", () => {
+  it("renders separate provider and scoring controls for ESPN", () => {
+    const markup = renderToStaticMarkup(
+      <AdpNavigation view={resolveAdpView("espn", "half_ppr")} />,
+    );
+
+    expect(markup).toContain('aria-label="ADP provider"');
+    expect(markup).toContain('aria-label="Scoring format"');
+    expect(markup).toContain('href="/?provider=sleeper&amp;format=ppr"');
+    expect(markup).toContain('href="/?provider=espn&amp;format=ppr"');
+    expect(markup).toContain('aria-current="page"');
+    expect(markup).toContain('aria-disabled="true"');
+    expect(markup).toContain("Half-PPR");
+    expect(markup).toContain("PPR");
+  });
+});

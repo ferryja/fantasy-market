@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { connection } from "next/server";
 
+import { AdpNavigation } from "@/app/components/adp-navigation";
 import { PlayerPhoto } from "@/app/components/player-photo";
 import { resolveAdpView } from "@/lib/adp-view";
 import {
@@ -25,6 +25,7 @@ function requireSeason() {
 
 interface HomeProps {
   searchParams: Promise<{
+    provider?: string | string[];
     format?: string | string[];
   }>;
 }
@@ -33,7 +34,10 @@ export default async function Home({ searchParams }: HomeProps) {
   await connection();
 
   const season = requireSeason();
-  const view = resolveAdpView((await searchParams).format);
+  const params = await searchParams;
+  const view = resolveAdpView(params.provider, params.format);
+  const importCommand =
+    view.provider === "espn" ? "npm run import:espn-fsp" : "npm run import:sleeper";
   const rows = await getLatestAdpSnapshot(createSupabaseServerClient(), {
     season,
     sourceSlug: view.sourceSlug,
@@ -59,7 +63,8 @@ export default async function Home({ searchParams }: HomeProps) {
                 {season} Fantasy Football ADP
               </h1>
               <p className="mt-2 text-slate-600">
-                Sleeper {view.label} rankings, ordered by average draft position.
+                {view.providerLabel} {view.label} rankings, ordered by average draft
+                position.
               </p>
             </div>
             <div className="flex gap-3 text-sm">
@@ -75,38 +80,14 @@ export default async function Home({ searchParams }: HomeProps) {
           </div>
         </header>
 
-        <nav
-          aria-label="Scoring format"
-          className="mb-6 inline-flex rounded-lg border border-slate-200 bg-white p-1 shadow-sm"
-        >
-          {([
-            { scoringFormat: "half_ppr", label: "Half-PPR" },
-            { scoringFormat: "ppr", label: "PPR" },
-          ] as const).map((option) => {
-            const isSelected = view.scoringFormat === option.scoringFormat;
-            return (
-              <Link
-                aria-current={isSelected ? "page" : undefined}
-                className={`rounded-md px-4 py-2 text-sm font-semibold transition-colors ${
-                  isSelected
-                    ? "bg-indigo-600 text-white"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
-                }`}
-                href={`/?format=${option.scoringFormat}`}
-                key={option.scoringFormat}
-              >
-                {option.label}
-              </Link>
-            );
-          })}
-        </nav>
+        <AdpNavigation view={view} />
 
         {rows.length === 0 ? (
           <section className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
             <h2 className="text-lg font-semibold">No ADP snapshot imported yet</h2>
             <p className="mt-2 text-sm text-slate-600">
-              Run <code className="rounded bg-slate-100 px-1.5 py-0.5">npm run import:sleeper</code>{" "}
-              to load the latest Sleeper data.
+              Run <code className="rounded bg-slate-100 px-1.5 py-0.5">{importCommand}</code>{" "}
+              to load the latest {view.providerLabel} data.
             </p>
           </section>
         ) : (
@@ -114,7 +95,8 @@ export default async function Home({ searchParams }: HomeProps) {
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left">
                 <caption className="sr-only">
-                  {season} Sleeper {view.label} average draft position rankings
+                  {season} {view.providerLabel} {view.label} average draft position
+                  rankings
                 </caption>
                 <thead className="bg-slate-100 text-xs font-semibold tracking-wide text-slate-600 uppercase">
                   <tr>
@@ -160,8 +142,7 @@ export default async function Home({ searchParams }: HomeProps) {
         )}
 
         <footer className="mt-5 text-xs text-slate-500">
-          Source: Sleeper {view.label} projections API · Snapshot data is stored in
-          Supabase.
+          Source: {view.attribution} · Snapshot data is stored in Supabase.
         </footer>
       </div>
     </main>
