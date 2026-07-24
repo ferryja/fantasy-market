@@ -148,6 +148,44 @@ export async function getLatestAdpSnapshot(
   });
 }
 
+export interface PlayerAdpHistoryPoint {
+  adp: number;
+  snapshotAt: string;
+}
+
+interface PlayerAdpHistoryOptions extends LatestAdpOptions {
+  playerId: string;
+}
+
+export async function getPlayerAdpHistory(
+  client: SupabaseClient,
+  { playerId, season, sourceSlug = "sleeper-half-ppr" }: PlayerAdpHistoryOptions,
+): Promise<PlayerAdpHistoryPoint[]> {
+  const { data: source, error: sourceError } = await client
+    .from("adp_sources")
+    .select("id")
+    .eq("slug", sourceSlug)
+    .single();
+  throwDatabaseError(`Failed to load ADP source ${sourceSlug}`, sourceError);
+  if (!source) {
+    throw new Error(`ADP source not found: ${sourceSlug}`);
+  }
+
+  const { data, error } = await client
+    .from("adp_snapshots")
+    .select("adp,snapshot_at")
+    .eq("source_id", source.id)
+    .eq("season", season)
+    .eq("player_id", playerId)
+    .order("snapshot_at", { ascending: true });
+  throwDatabaseError("Failed to load player ADP history", error);
+
+  return (data ?? []).map((row: { adp: number | string; snapshot_at: string }) => ({
+    adp: Number(row.adp),
+    snapshotAt: row.snapshot_at,
+  }));
+}
+
 interface CanonicalPlayerRow {
   id: string;
   first_name: string;

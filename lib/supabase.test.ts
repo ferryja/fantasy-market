@@ -5,6 +5,7 @@ import type { ProviderPlayer } from "./adp-import";
 import {
   createSupabaseAdpRepository,
   getLatestAdpSnapshot,
+  getPlayerAdpHistory,
 } from "./supabase";
 
 function queryResult(data: unknown, error: { message: string } | null = null) {
@@ -140,6 +141,37 @@ describe("getLatestAdpSnapshot", () => {
     await expect(
       getLatestAdpSnapshot(client, { season: 2026 }),
     ).resolves.toEqual([]);
+  });
+});
+
+describe("getPlayerAdpHistory", () => {
+  it("returns every player snapshot in chronological order for the selected source", async () => {
+    const sourceQuery = queryResult({ id: 3 });
+    const historyQuery = queryResult([
+      { adp: "28.40", snapshot_at: "2026-07-29T10:00:00.000Z" },
+      { adp: 24.1, snapshot_at: "2026-08-02T10:00:00.000Z" },
+    ]);
+    const client = {
+      from: vi
+        .fn()
+        .mockReturnValueOnce(sourceQuery)
+        .mockReturnValueOnce(historyQuery),
+    } as unknown as SupabaseClient;
+
+    await expect(
+      getPlayerAdpHistory(client, {
+        playerId: "player-uuid-1",
+        season: 2026,
+        sourceSlug: "sleeper-half-ppr",
+      }),
+    ).resolves.toEqual([
+      { adp: 28.4, snapshotAt: "2026-07-29T10:00:00.000Z" },
+      { adp: 24.1, snapshotAt: "2026-08-02T10:00:00.000Z" },
+    ]);
+    expect(historyQuery.eq).toHaveBeenCalledWith("player_id", "player-uuid-1");
+    expect(historyQuery.order).toHaveBeenCalledWith("snapshot_at", {
+      ascending: true,
+    });
   });
 });
 

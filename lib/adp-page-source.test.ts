@@ -9,6 +9,7 @@ describe("ADP page source selection", () => {
 
     expect(page).toContain("provider?: string | string[]");
     expect(page).toContain("compare?: string | string[]");
+    expect(page).toContain("player?: string | string[]");
     expect(page).toContain("resolveAdpView(params.provider, params.format)");
     expect(page).toContain("resolveComparisonView(params.compare, view)");
     expect(page).toContain("buildAdpComparison(baseRows, comparisonRows)");
@@ -18,6 +19,10 @@ describe("ADP page source selection", () => {
     expect(page).toContain("{view.providerLabel} {view.label} ADP");
     expect(page).toContain("B − A");
     expect(page).toContain("getGapColor(row.gap, maximumGap)");
+    expect(page).toContain("getPlayerAdpHistory(client");
+    expect(page).toContain("<AdpTrendChart");
+    expect(page).toContain("View trend");
+    expect(page).toContain("Lower ADP is better");
     expect(page).toContain("Source: {view.attribution}");
     expect(page).not.toContain("Source: Sleeper {view.label}");
   });

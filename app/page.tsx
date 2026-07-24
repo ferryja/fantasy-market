@@ -1,6 +1,9 @@
+import Link from "next/link";
 import { connection } from "next/server";
+import { Fragment } from "react";
 
 import { AdpNavigation } from "@/app/components/adp-navigation";
+import { AdpTrendChart } from "@/app/components/adp-trend-chart";
 import { PlayerPhoto } from "@/app/components/player-photo";
 import {
   buildAdpComparison,
@@ -11,6 +14,7 @@ import { resolveAdpView, resolveComparisonView } from "@/lib/adp-view";
 import {
   createSupabaseServerClient,
   getLatestAdpSnapshot,
+  getPlayerAdpHistory,
 } from "@/lib/supabase";
 
 const positionStyles: Record<string, string> = {
@@ -33,6 +37,7 @@ interface HomeProps {
     provider?: string | string[];
     format?: string | string[];
     compare?: string | string[];
+    player?: string | string[];
   }>;
 }
 
@@ -64,6 +69,23 @@ export default async function Home({ searchParams }: HomeProps) {
   ]);
   const rows = buildAdpComparison(baseRows, comparisonRows);
   const maximumGap = getGapMagnitude(rows);
+  const requestedPlayerId = Array.isArray(params.player)
+    ? params.player[0]
+    : params.player;
+  const selectedPlayer = baseRows.find(
+    (row) => row.playerId === requestedPlayerId,
+  );
+  const trendPoints = selectedPlayer
+    ? await getPlayerAdpHistory(client, {
+        playerId: selectedPlayer.playerId,
+        season,
+        sourceSlug: view.sourceSlug,
+      })
+    : [];
+  const comparisonQuery = comparisonView
+    ? `&compare=${comparisonView.sourceSlug}`
+    : "";
+  const basePageHref = `/?provider=${view.provider}&format=${view.scoringFormat}${comparisonQuery}`;
   const updatedAt = baseRows[0]?.snapshotAt
     ? new Intl.DateTimeFormat("en-US", {
         dateStyle: "medium",
@@ -153,53 +175,86 @@ export default async function Home({ searchParams }: HomeProps) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {rows.map((row, index) => (
-                    <tr className="transition-colors hover:bg-slate-50" key={row.playerId}>
-                      <td className="px-4 py-3 text-right text-sm tabular-nums text-slate-500">
-                        {row.baseAdp === null ? "—" : index + 1}
-                      </td>
-                      <th className="whitespace-nowrap px-4 py-3 font-semibold" scope="row">
-                        <div className="flex items-center gap-3">
-                          <PlayerPhoto
-                            playerId={row.sleeperPlayerId}
-                            playerName={row.fullName}
-                          />
-                          <span>{row.fullName}</span>
-                        </div>
-                      </th>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`inline-flex rounded-md px-2 py-1 text-xs font-semibold ring-1 ring-inset ${positionStyles[row.position] ?? "bg-slate-50 text-slate-700 ring-slate-600/20"}`}
-                        >
-                          {row.position}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-sm text-slate-600">{row.team ?? "FA"}</td>
-                      <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums">
-                        {row.baseAdp?.toFixed(1) ?? "—"}
-                      </td>
-                      {comparisonView ? (
-                        <>
+                  {rows.map((row, index) => {
+                    const isSelected = selectedPlayer?.playerId === row.playerId;
+                    const playerHref = isSelected
+                      ? basePageHref
+                      : `${basePageHref}&player=${encodeURIComponent(row.playerId)}`;
+                    return (
+                      <Fragment key={row.playerId}>
+                        <tr className="transition-colors hover:bg-slate-50">
+                          <td className="px-4 py-3 text-right text-sm tabular-nums text-slate-500">
+                            {row.baseAdp === null ? "—" : index + 1}
+                          </td>
+                          <th className="whitespace-nowrap px-4 py-3 font-semibold" scope="row">
+                            <div className="flex items-center gap-3">
+                              <PlayerPhoto
+                                playerId={row.sleeperPlayerId}
+                                playerName={row.fullName}
+                              />
+                              {row.baseAdp === null ? (
+                                <span>{row.fullName}</span>
+                              ) : (
+                                <Link
+                                  aria-expanded={isSelected}
+                                  className="group inline-flex items-center gap-2 hover:text-indigo-700"
+                                  href={playerHref}
+                                  title="Lower ADP is better; open this player's trend"
+                                >
+                                  <span className="group-hover:underline">{row.fullName}</span>
+                                  <span className="rounded bg-indigo-50 px-2 py-1 text-[11px] font-bold text-indigo-700 uppercase">
+                                    {isSelected ? "Hide trend" : "View trend"}
+                                  </span>
+                                </Link>
+                              )}
+                            </div>
+                          </th>
+                          <td className="px-4 py-3">
+                            <span
+                              className={`inline-flex rounded-md px-2 py-1 text-xs font-semibold ring-1 ring-inset ${positionStyles[row.position] ?? "bg-slate-50 text-slate-700 ring-slate-600/20"}`}
+                            >
+                              {row.position}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-sm text-slate-600">{row.team ?? "FA"}</td>
                           <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums">
-                            {row.comparisonAdp?.toFixed(1) ?? "—"}
+                            {row.baseAdp?.toFixed(1) ?? "—"}
                           </td>
-                          <td className="px-4 py-3 text-right">
-                            {row.gap === null ? (
-                              <span className="text-slate-400">—</span>
-                            ) : (
-                              <span
-                                className="inline-flex min-w-20 justify-center rounded-md px-2.5 py-1 font-mono text-sm font-bold tabular-nums"
-                                style={getGapColor(row.gap, maximumGap)}
-                                title={`${row.gap > 0 ? "Value" : row.gap < 0 ? "Fade" : "Neutral"}: Platform B minus Platform A`}
-                              >
-                                {row.gap > 0 ? "+" : ""}{row.gap.toFixed(1)}
-                              </span>
-                            )}
-                          </td>
-                        </>
-                      ) : null}
-                    </tr>
-                  ))}
+                          {comparisonView ? (
+                            <>
+                              <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums">
+                                {row.comparisonAdp?.toFixed(1) ?? "—"}
+                              </td>
+                              <td className="px-4 py-3 text-right">
+                                {row.gap === null ? (
+                                  <span className="text-slate-400">—</span>
+                                ) : (
+                                  <span
+                                    className="inline-flex min-w-20 justify-center rounded-md px-2.5 py-1 font-mono text-sm font-bold tabular-nums"
+                                    style={getGapColor(row.gap, maximumGap)}
+                                    title={`${row.gap > 0 ? "Value" : row.gap < 0 ? "Fade" : "Neutral"}: Platform B minus Platform A`}
+                                  >
+                                    {row.gap > 0 ? "+" : ""}{row.gap.toFixed(1)}
+                                  </span>
+                                )}
+                              </td>
+                            </>
+                          ) : null}
+                        </tr>
+                        {isSelected ? (
+                          <tr className="bg-indigo-50/50">
+                            <td className="p-4" colSpan={comparisonView ? 7 : 5}>
+                              <AdpTrendChart
+                                platformLabel={`${view.providerLabel} ${view.label}`}
+                                playerName={row.fullName}
+                                points={trendPoints}
+                              />
+                            </td>
+                          </tr>
+                        ) : null}
+                      </Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
