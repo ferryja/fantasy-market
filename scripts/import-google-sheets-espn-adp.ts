@@ -8,23 +8,22 @@ async function main() {
     throw new Error("NFL_SEASON must be an integer in .env.local");
   }
 
-  const [fspModule, importModule, supabaseModule] = await Promise.all([
-    import("../lib/fantasy-six-pack-adp"),
+  const [sheetModule, importModule, supabaseModule] = await Promise.all([
+    import("../lib/google-sheets-espn-adp"),
     import("../lib/adp-import"),
     import("../lib/supabase"),
   ]);
 
-  const page = await fspModule.fetchFantasySixPackEspnAdp({ season });
+  const entries = await sheetModule.fetchGoogleSheetsEspnAdp({ season });
   const client = supabaseModule.createSupabaseServerClient();
   const repository = supabaseModule.createSupabaseAdpRepository(client);
-  const result = await importModule.importFantasySixPackEspnAdpSnapshot(
-    page.entries,
+  const result = await importModule.importGoogleSheetsEspnAdpSnapshot(
+    entries,
     repository,
   );
 
-  const sourceUpdate = page.sourceUpdatedLabel ?? "not provided";
   console.log(
-    `Imported ${result.imported} ESPN ADP rows via Fantasy Six Pack at ${result.snapshotAt}; source update: ${sourceUpdate}`,
+    `Imported ${result.imported} ESPN ADP rows via Fantasy Six Pack and Google Sheets at ${result.snapshotAt}; skipped ${result.skipped} unmatched rows`,
   );
 }
 

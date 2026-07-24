@@ -3,7 +3,7 @@ import {
   type SleeperAdpEntry,
   type SleeperScoringFormat,
 } from "./sleeper-adp";
-import type { FantasySixPackEspnAdpEntry } from "./fantasy-six-pack-adp";
+import type { GoogleSheetsEspnAdpEntry } from "./google-sheets-espn-adp";
 
 export interface AdpSnapshotInsert {
   playerId: string;
@@ -43,25 +43,16 @@ function normalizeIdentityPart(value: string | null): string {
     .replace(/[^a-z0-9]/g, "");
 }
 
-function playerNameKey(fullName: string, position: string): string {
-  return `${position}:${normalizeIdentityPart(fullName)}`;
-}
-
-function aliasKey(
-  firstName: string,
-  lastName: string,
-  position: string,
-  team: string | null,
-): string {
-  const normalizedLastName = normalizeIdentityPart(lastName);
-  const surname = normalizedLastName.split(/\s+/).at(-1) ?? normalizedLastName;
-  return [
-    position,
-    normalizeIdentityPart(firstName).charAt(0),
-    surname,
-    normalizeIdentityPart(team),
-  ].join(":");
-}
+const REVIEWED_ESPN_FSP_ALIASES = new Map<string, string>([
+  ["mikewilson", "michaelwilson"],
+  ["mattgolden", "matthewgolden"],
+  ["mikepittman", "michaelpittman"],
+  ["kennethgainwell", "kennygainwell"],
+  ["mattstafford", "matthewstafford"],
+  ["nicksingleton", "nicholassingleton"],
+  ["mikepenix", "michaelpenix"],
+  ["miketrigg", "michaeltrigg"],
+]);
 
 function addToIndex(
   index: Map<string, CanonicalPlayer[]>,
@@ -71,72 +62,87 @@ function addToIndex(
   index.set(key, [...(index.get(key) ?? []), player]);
 }
 
-export function resolveFantasySixPackProviderPlayers(
-  entries: FantasySixPackEspnAdpEntry[],
-  canonicalPlayers: CanonicalPlayer[],
-): ProviderPlayer[] {
-  const exactIndex = new Map<string, CanonicalPlayer[]>();
-  const aliasIndex = new Map<string, CanonicalPlayer[]>();
+export interface ResolvedGoogleSheetsEspnEntry {
+  entry: GoogleSheetsEspnAdpEntry;
+  providerPlayer: ProviderPlayer;
+}
 
+export interface GoogleSheetsEspnResolution {
+  resolved: ResolvedGoogleSheetsEspnEntry[];
+  unmatchedNames: string[];
+}
+
+export function resolveGoogleSheetsEspnAdpEntries(
+  entries: GoogleSheetsEspnAdpEntry[],
+  canonicalPlayers: CanonicalPlayer[],
+): GoogleSheetsEspnResolution {
+  const canonicalByName = new Map<string, CanonicalPlayer[]>();
   for (const player of canonicalPlayers) {
-    addToIndex(exactIndex, playerNameKey(player.fullName, player.position), player);
     addToIndex(
-      aliasIndex,
-      aliasKey(player.firstName, player.lastName, player.position, player.team),
+      canonicalByName,
+      normalizeIdentityPart(player.fullName),
       player,
     );
   }
 
+  const resolved: ResolvedGoogleSheetsEspnEntry[] = [];
+  const unmatchedNames: string[] = [];
   const resolvedCanonicalNames = new Map<string, string>();
   const resolvedExternalNames = new Map<string, string>();
-  return entries.map((entry) => {
-    const exactMatches = exactIndex.get(
-      playerNameKey(entry.fullName, entry.position),
-    );
-    const aliasMatches = aliasIndex.get(
-      aliasKey(entry.firstName, entry.lastName, entry.position, entry.team),
-    );
-    const canonicalPlayer =
-      exactMatches?.length === 1
-        ? exactMatches[0]
-        : aliasMatches?.length === 1
-          ? aliasMatches[0]
-          : undefined;
-    const identityPlayer = canonicalPlayer ?? entry;
-    if (canonicalPlayer) {
-      const priorSourceName = resolvedCanonicalNames.get(canonicalPlayer.id);
-      if (priorSourceName) {
-        throw new Error(
-          `Fantasy Six Pack rows ${priorSourceName} and ${entry.fullName} resolve to the same canonical player`,
-        );
-      }
-      resolvedCanonicalNames.set(canonicalPlayer.id, entry.fullName);
+
+  for (const entry of entries) {
+    const sourceNameKey = normalizeIdentityPart(entry.fullName);
+    const canonicalNameKey =
+      REVIEWED_ESPN_FSP_ALIASES.get(sourceNameKey) ?? sourceNameKey;
+    const matches = canonicalByName.get(canonicalNameKey) ?? [];
+    if (matches.length > 1) {
+      throw new Error(
+        `Published ESPN CSV row ${entry.fullName} has multiple canonical matches`,
+      );
+    }
+    const canonicalPlayer = matches[0];
+    if (!canonicalPlayer) {
+      unmatchedNames.push(entry.fullName);
+      continue;
     }
 
-    const existingIdentity = canonicalPlayer?.externalIds.find(
+    const priorSourceName = resolvedCanonicalNames.get(canonicalPlayer.id);
+    if (priorSourceName) {
+      throw new Error(
+        `Published ESPN CSV rows ${priorSourceName} and ${entry.fullName} resolve to the same canonical player`,
+      );
+    }
+    resolvedCanonicalNames.set(canonicalPlayer.id, entry.fullName);
+
+    const existingIdentity = canonicalPlayer.externalIds.find(
       (identity) => identity.provider === "espn-fsp",
     );
     const externalId =
       existingIdentity?.externalId ??
-      `${entry.position.toLowerCase()}:${normalizeIdentityPart(identityPlayer.fullName)}`;
+      `${canonicalPlayer.position.toLowerCase()}:${normalizeIdentityPart(canonicalPlayer.fullName)}`;
     const priorExternalName = resolvedExternalNames.get(externalId);
     if (priorExternalName) {
       throw new Error(
-        `Fantasy Six Pack rows ${priorExternalName} and ${entry.fullName} share espn-fsp identity ${externalId}`,
+        `Published ESPN CSV rows ${priorExternalName} and ${entry.fullName} share espn-fsp identity ${externalId}`,
       );
     }
     resolvedExternalNames.set(externalId, entry.fullName);
 
-    return {
-      externalId,
-      ...(canonicalPlayer ? { canonicalPlayerId: canonicalPlayer.id } : {}),
-      firstName: identityPlayer.firstName,
-      lastName: identityPlayer.lastName,
-      fullName: identityPlayer.fullName,
-      position: identityPlayer.position,
-      team: identityPlayer.team,
-    };
-  });
+    resolved.push({
+      entry,
+      providerPlayer: {
+        externalId,
+        canonicalPlayerId: canonicalPlayer.id,
+        firstName: canonicalPlayer.firstName,
+        lastName: canonicalPlayer.lastName,
+        fullName: canonicalPlayer.fullName,
+        position: canonicalPlayer.position,
+        team: canonicalPlayer.team,
+      },
+    });
+  }
+
+  return { resolved, unmatchedNames };
 }
 
 export interface AdpSnapshotRepository {
@@ -148,7 +154,7 @@ export interface AdpSnapshotRepository {
   insertSnapshots(snapshots: AdpSnapshotInsert[]): Promise<void>;
 }
 
-export interface FantasySixPackAdpRepository extends AdpSnapshotRepository {
+export interface GoogleSheetsEspnAdpRepository extends AdpSnapshotRepository {
   getCanonicalPlayers(): Promise<CanonicalPlayer[]>;
 }
 
@@ -157,44 +163,63 @@ export interface AdpImportResult {
   snapshotAt: string;
 }
 
-export async function importFantasySixPackEspnAdpSnapshot(
-  entries: FantasySixPackEspnAdpEntry[],
-  repository: FantasySixPackAdpRepository,
-  snapshotDate = new Date(),
-): Promise<AdpImportResult> {
-  const snapshotAt = snapshotDate.toISOString();
-  if (entries.length === 0) {
-    return { imported: 0, snapshotAt };
-  }
+export interface GoogleSheetsEspnAdpImportResult extends AdpImportResult {
+  skipped: number;
+}
 
+interface ImportGoogleSheetsEspnAdpOptions {
+  minimumResolvedEntries?: number;
+}
+
+export async function importGoogleSheetsEspnAdpSnapshot(
+  entries: GoogleSheetsEspnAdpEntry[],
+  repository: GoogleSheetsEspnAdpRepository,
+  snapshotDate = new Date(),
+  { minimumResolvedEntries = 200 }: ImportGoogleSheetsEspnAdpOptions = {},
+): Promise<GoogleSheetsEspnAdpImportResult> {
+  const snapshotAt = snapshotDate.toISOString();
   const canonicalPlayers = await repository.getCanonicalPlayers();
-  const providerPlayers = resolveFantasySixPackProviderPlayers(
+  const resolution = resolveGoogleSheetsEspnAdpEntries(
     entries,
     canonicalPlayers,
   );
+  if (resolution.resolved.length < minimumResolvedEntries) {
+    throw new Error(
+      `Published ESPN CSV resolved ${resolution.resolved.length} canonical players; expected at least ${minimumResolvedEntries}`,
+    );
+  }
+
+  const providerPlayers = resolution.resolved.map(
+    ({ providerPlayer }) => providerPlayer,
+  );
   const playerIds = await repository.upsertPlayers("espn-fsp", providerPlayers);
   const sourceId = await repository.getSourceId("espn-fsp");
-  const snapshots = entries.map((entry, index): AdpSnapshotInsert => {
-    const externalId = providerPlayers[index].externalId;
-    const playerId = playerIds.get(externalId);
-    if (!playerId) {
-      throw new Error(
-        `Database did not return an id for Fantasy Six Pack player ${externalId}`,
-      );
-    }
+  const snapshots = resolution.resolved.map(
+    ({ entry, providerPlayer }): AdpSnapshotInsert => {
+      const playerId = playerIds.get(providerPlayer.externalId);
+      if (!playerId) {
+        throw new Error(
+          `Database did not return an id for published ESPN player ${providerPlayer.externalId}`,
+        );
+      }
 
-    return {
-      playerId,
-      sourceId,
-      season: entry.season,
-      adp: entry.adp,
-      snapshotAt,
-      sourceUpdatedAt: entry.sourceUpdatedAt,
-    };
-  });
+      return {
+        playerId,
+        sourceId,
+        season: entry.season,
+        adp: entry.adp,
+        snapshotAt,
+        sourceUpdatedAt: entry.sourceUpdatedAt,
+      };
+    },
+  );
 
   await repository.insertSnapshots(snapshots);
-  return { imported: snapshots.length, snapshotAt };
+  return {
+    imported: snapshots.length,
+    skipped: resolution.unmatchedNames.length,
+    snapshotAt,
+  };
 }
 
 export async function importSleeperAdpSnapshot(

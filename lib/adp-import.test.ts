@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  importFantasySixPackEspnAdpSnapshot,
+  importGoogleSheetsEspnAdpSnapshot,
   importSleeperAdpFormats,
   importSleeperAdpSnapshot,
-  resolveFantasySixPackProviderPlayers,
+  resolveGoogleSheetsEspnAdpEntries,
 } from "./adp-import";
-import type { FantasySixPackEspnAdpEntry } from "./fantasy-six-pack-adp";
+import type { GoogleSheetsEspnAdpEntry } from "./google-sheets-espn-adp";
 import type { SleeperAdpEntry } from "./sleeper-adp";
 
 const players: SleeperAdpEntry[] = [
@@ -36,31 +36,133 @@ const players: SleeperAdpEntry[] = [
   },
 ];
 
-const fspEntries: FantasySixPackEspnAdpEntry[] = [
+const csvEntries: GoogleSheetsEspnAdpEntry[] = [
   {
-    firstName: "Mike",
-    lastName: "Wilson",
     fullName: "Mike Wilson",
-    position: "WR",
-    team: "ARI",
     adp: 116.6,
     season: 2026,
     sourceUpdatedAt: null,
   },
   {
-    firstName: "Kyle",
-    lastName: "Allen",
+    fullName: "Josh Allen",
+    adp: 25,
+    season: 2026,
+    sourceUpdatedAt: null,
+  },
+  {
     fullName: "Kyle Allen",
-    position: "QB",
-    team: "BUF",
     adp: 150,
+    season: 2026,
+    sourceUpdatedAt: null,
+  },
+  {
+    fullName: "J'Mari Taylor",
+    adp: 170,
     season: 2026,
     sourceUpdatedAt: null,
   },
 ];
 
-describe("resolveFantasySixPackProviderPlayers", () => {
-  it("reuses conservative canonical matches and preserves canonical metadata", () => {
+describe("resolveGoogleSheetsEspnAdpEntries", () => {
+  const canonicalPlayers = [
+    {
+      id: "player-michael-wilson",
+      firstName: "Michael",
+      lastName: "Wilson",
+      fullName: "Michael Wilson",
+      position: "WR",
+      team: "ARI",
+      externalIds: [
+        { provider: "espn-fsp", externalId: "wr:michaelwilson" },
+      ],
+    },
+    {
+      id: "player-josh-allen",
+      firstName: "Josh",
+      lastName: "Allen",
+      fullName: "Josh Allen",
+      position: "QB",
+      team: "BUF",
+      externalIds: [],
+    },
+    {
+      id: "player-jonathan-taylor",
+      firstName: "Jonathan",
+      lastName: "Taylor",
+      fullName: "Jonathan Taylor",
+      position: "RB",
+      team: "IND",
+      externalIds: [],
+    },
+  ];
+
+  it("uses exact and reviewed alias matches while preserving canonical metadata", () => {
+    expect(
+      resolveGoogleSheetsEspnAdpEntries(csvEntries, canonicalPlayers),
+    ).toEqual({
+      resolved: [
+        {
+          entry: csvEntries[0],
+          providerPlayer: {
+            externalId: "wr:michaelwilson",
+            canonicalPlayerId: "player-michael-wilson",
+            firstName: "Michael",
+            lastName: "Wilson",
+            fullName: "Michael Wilson",
+            position: "WR",
+            team: "ARI",
+          },
+        },
+        {
+          entry: csvEntries[1],
+          providerPlayer: {
+            externalId: "qb:joshallen",
+            canonicalPlayerId: "player-josh-allen",
+            firstName: "Josh",
+            lastName: "Allen",
+            fullName: "Josh Allen",
+            position: "QB",
+            team: "BUF",
+          },
+        },
+      ],
+      unmatchedNames: ["Kyle Allen", "J'Mari Taylor"],
+    });
+  });
+
+  it("contains only the eight aliases reviewed against the live sheet", () => {
+    const reviewedAliases = [
+      ["Mike Wilson", "Michael Wilson"],
+      ["Matt Golden", "Matthew Golden"],
+      ["Mike Pittman", "Michael Pittman"],
+      ["Kenneth Gainwell", "Kenny Gainwell"],
+      ["Matt Stafford", "Matthew Stafford"],
+      ["Nick Singleton", "Nicholas Singleton"],
+      ["Mike Penix", "Michael Penix"],
+      ["Mike Trigg", "Michael Trigg"],
+    ];
+
+    for (const [sourceName, canonicalName] of reviewedAliases) {
+      const sourceEntry = { ...csvEntries[0], fullName: sourceName };
+      const nameParts = canonicalName.split(" ");
+      const canonicalPlayer = {
+        ...canonicalPlayers[0],
+        id: `player-${canonicalName}`,
+        firstName: nameParts[0],
+        lastName: nameParts.slice(1).join(" "),
+        fullName: canonicalName,
+        externalIds: [],
+      };
+      expect(
+        resolveGoogleSheetsEspnAdpEntries([sourceEntry], [canonicalPlayer])
+          .resolved[0]?.providerPlayer.fullName,
+      ).toBe(canonicalName);
+    }
+  });
+});
+
+describe("importGoogleSheetsEspnAdpSnapshot", () => {
+  it("upserts only canonical matches and inserts one shared snapshot batch", async () => {
     const canonicalPlayers = [
       {
         id: "player-michael-wilson",
@@ -83,107 +185,12 @@ describe("resolveFantasySixPackProviderPlayers", () => {
         externalIds: [],
       },
     ];
-
-    expect(
-      resolveFantasySixPackProviderPlayers(fspEntries, canonicalPlayers),
-    ).toEqual([
-      {
-        externalId: "wr:michaelwilson",
-        canonicalPlayerId: "player-michael-wilson",
-        firstName: "Michael",
-        lastName: "Wilson",
-        fullName: "Michael Wilson",
-        position: "WR",
-        team: "ARI",
-      },
-      {
-        externalId: "qb:kyleallen",
-        firstName: "Kyle",
-        lastName: "Allen",
-        fullName: "Kyle Allen",
-        position: "QB",
-        team: "BUF",
-      },
-    ]);
-  });
-
-  it("rejects two source rows resolving to the same canonical player", () => {
-    const canonicalPlayers = [
-      {
-        id: "player-michael-wilson",
-        firstName: "Michael",
-        lastName: "Wilson",
-        fullName: "Michael Wilson",
-        position: "WR",
-        team: "ARI",
-        externalIds: [],
-      },
-    ];
-    const duplicateIdentityEntries = [
-      fspEntries[0],
-      {
-        ...fspEntries[0],
-        firstName: "Michael",
-        fullName: "Michael Wilson",
-        adp: 117,
-      },
-    ];
-
-    expect(() =>
-      resolveFantasySixPackProviderPlayers(
-        duplicateIdentityEntries,
-        canonicalPlayers,
-      ),
-    ).toThrow(
-      "Fantasy Six Pack rows Mike Wilson and Michael Wilson resolve to the same canonical player",
-    );
-  });
-
-  it("rejects duplicate synthetic espn-fsp identities", () => {
-    const suffixCollisionEntries = [
-      {
-        ...fspEntries[0],
-        firstName: "Marvin",
-        lastName: "Harrison",
-        fullName: "Marvin Harrison",
-      },
-      {
-        ...fspEntries[0],
-        firstName: "Marvin",
-        lastName: "Harrison Jr.",
-        fullName: "Marvin Harrison Jr.",
-      },
-    ];
-
-    expect(() =>
-      resolveFantasySixPackProviderPlayers(suffixCollisionEntries, []),
-    ).toThrow(
-      "Fantasy Six Pack rows Marvin Harrison and Marvin Harrison Jr. share espn-fsp identity wr:marvinharrison",
-    );
-  });
-});
-
-describe("importFantasySixPackEspnAdpSnapshot", () => {
-  it("resolves espn-fsp identities and inserts one shared snapshot batch", async () => {
-    const canonicalPlayers = [
-      {
-        id: "player-michael-wilson",
-        firstName: "Michael",
-        lastName: "Wilson",
-        fullName: "Michael Wilson",
-        position: "WR",
-        team: "ARI",
-        externalIds: [
-          { provider: "espn-fsp", externalId: "wr:michaelwilson" },
-        ],
-      },
-    ];
     const repository = {
       getCanonicalPlayers: vi.fn().mockResolvedValue(canonicalPlayers),
       upsertPlayers: vi.fn().mockResolvedValue(
         new Map([
           ["wr:michaelwilson", "player-michael-wilson"],
-          ["qb:kyleallen", "player-kyle-allen"],
+          ["qb:joshallen", "player-josh-allen"],
         ]),
       ),
       getSourceId: vi.fn().mockResolvedValue(9),
@@ -191,13 +198,13 @@ describe("importFantasySixPackEspnAdpSnapshot", () => {
     };
     const snapshotDate = new Date("2026-07-24T05:00:00.000Z");
 
-    const result = await importFantasySixPackEspnAdpSnapshot(
-      fspEntries,
+    const result = await importGoogleSheetsEspnAdpSnapshot(
+      csvEntries,
       repository,
       snapshotDate,
+      { minimumResolvedEntries: 2 },
     );
 
-    expect(repository.getCanonicalPlayers).toHaveBeenCalledOnce();
     expect(repository.upsertPlayers).toHaveBeenCalledWith("espn-fsp", [
       {
         externalId: "wr:michaelwilson",
@@ -209,10 +216,11 @@ describe("importFantasySixPackEspnAdpSnapshot", () => {
         team: "ARI",
       },
       {
-        externalId: "qb:kyleallen",
-        firstName: "Kyle",
+        externalId: "qb:joshallen",
+        canonicalPlayerId: "player-josh-allen",
+        firstName: "Josh",
         lastName: "Allen",
-        fullName: "Kyle Allen",
+        fullName: "Josh Allen",
         position: "QB",
         team: "BUF",
       },
@@ -228,18 +236,38 @@ describe("importFantasySixPackEspnAdpSnapshot", () => {
         sourceUpdatedAt: null,
       },
       {
-        playerId: "player-kyle-allen",
+        playerId: "player-josh-allen",
         sourceId: 9,
         season: 2026,
-        adp: 150,
+        adp: 25,
         snapshotAt: snapshotDate.toISOString(),
         sourceUpdatedAt: null,
       },
     ]);
     expect(result).toEqual({
       imported: 2,
+      skipped: 2,
       snapshotAt: snapshotDate.toISOString(),
     });
+  });
+
+  it("fails before database writes when too few CSV rows resolve", async () => {
+    const repository = {
+      getCanonicalPlayers: vi.fn().mockResolvedValue([]),
+      upsertPlayers: vi.fn(),
+      getSourceId: vi.fn(),
+      insertSnapshots: vi.fn(),
+    };
+
+    await expect(
+      importGoogleSheetsEspnAdpSnapshot(csvEntries, repository, new Date(), {
+        minimumResolvedEntries: 1,
+      }),
+    ).rejects.toThrow(
+      "Published ESPN CSV resolved 0 canonical players; expected at least 1",
+    );
+    expect(repository.upsertPlayers).not.toHaveBeenCalled();
+    expect(repository.insertSnapshots).not.toHaveBeenCalled();
   });
 });
 

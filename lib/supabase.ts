@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import type {
   AdpSnapshotInsert,
-  FantasySixPackAdpRepository,
+  GoogleSheetsEspnAdpRepository,
   ProviderPlayer,
 } from "./adp-import";
 
@@ -162,7 +162,7 @@ interface CanonicalPlayerRow {
 
 export function createSupabaseAdpRepository(
   client: SupabaseClient,
-): FantasySixPackAdpRepository {
+): GoogleSheetsEspnAdpRepository {
   return {
     async getCanonicalPlayers() {
       const { data, error } = await client
