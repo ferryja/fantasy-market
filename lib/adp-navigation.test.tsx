@@ -18,5 +18,17 @@ describe("AdpNavigation", () => {
     expect(markup).toContain('aria-disabled="true"');
     expect(markup).toContain("Half-PPR");
     expect(markup).toContain("PPR");
+    expect(markup).toContain('href="/?provider=underdog&amp;format=half_ppr"');
+  });
+
+  it("selects Underdog and disables unavailable PPR", () => {
+    const markup = renderToStaticMarkup(
+      <AdpNavigation view={resolveAdpView("underdog", "ppr")} />,
+    );
+
+    expect(markup).toContain("Underdog");
+    expect(markup).toContain('href="/?provider=underdog&amp;format=half_ppr"');
+    expect(markup).toContain('aria-disabled="true"');
+    expect(markup).toContain("PPR is not available from Underdog");
   });
 });

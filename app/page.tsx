@@ -37,7 +37,11 @@ export default async function Home({ searchParams }: HomeProps) {
   const params = await searchParams;
   const view = resolveAdpView(params.provider, params.format);
   const importCommand =
-    view.provider === "espn" ? "npm run import:espn-fsp" : "npm run import:sleeper";
+    view.provider === "espn"
+      ? "npm run import:espn-fsp"
+      : view.provider === "underdog"
+        ? "npm run import:underdog"
+        : "npm run import:sleeper";
   const rows = await getLatestAdpSnapshot(createSupabaseServerClient(), {
     season,
     sourceSlug: view.sourceSlug,

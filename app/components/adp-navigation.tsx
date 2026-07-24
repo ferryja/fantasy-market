@@ -10,6 +10,7 @@ import {
 const providers: Array<{ provider: AdpProvider; label: string }> = [
   { provider: "sleeper", label: "Sleeper" },
   { provider: "espn", label: "ESPN" },
+  { provider: "underdog", label: "Underdog" },
 ];
 const scoringFormats: Array<{
   scoringFormat: AdpScoringFormat;
@@ -26,7 +27,12 @@ const availableClass = "text-slate-600 hover:bg-slate-100 hover:text-slate-950";
 const unavailableClass = "cursor-not-allowed text-slate-300";
 
 function viewHref(provider: AdpProvider, scoringFormat: AdpScoringFormat) {
-  const supportedFormat = provider === "espn" ? "ppr" : scoringFormat;
+  const supportedFormat =
+    provider === "espn"
+      ? "ppr"
+      : provider === "underdog"
+        ? "half_ppr"
+        : scoringFormat;
   return `/?provider=${provider}&format=${supportedFormat}`;
 }
 

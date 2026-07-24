@@ -39,10 +39,23 @@ describe("resolveAdpView", () => {
     });
   });
 
-  it("marks half-PPR unavailable for ESPN", () => {
+  it("selects Underdog half-PPR and rejects an unavailable PPR combination", () => {
+    expect(resolveAdpView("underdog", "ppr")).toEqual({
+      provider: "underdog",
+      providerLabel: "Underdog",
+      scoringFormat: "half_ppr",
+      sourceSlug: "underdog-half-ppr",
+      label: "Half-PPR",
+      attribution: "Underdog NFL Best Ball public rankings API",
+    });
+  });
+
+  it("marks unsupported provider and scoring combinations unavailable", () => {
     expect(isScoringFormatAvailable("espn", "half_ppr")).toBe(false);
     expect(isScoringFormatAvailable("espn", "ppr")).toBe(true);
     expect(isScoringFormatAvailable("sleeper", "half_ppr")).toBe(true);
+    expect(isScoringFormatAvailable("underdog", "half_ppr")).toBe(true);
+    expect(isScoringFormatAvailable("underdog", "ppr")).toBe(false);
   });
 
   it("falls back to half-PPR for unsupported values", () => {
