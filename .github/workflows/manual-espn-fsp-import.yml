@@ -1,11 +1,10 @@
-name: Daily ESPN ADP via Fantasy Six Pack
-run-name: ESPN ADP via Fantasy Six Pack import (${{ github.event_name }})
+name: Manual ESPN ADP via Fantasy Six Pack
+run-name: ESPN ADP via Fantasy Six Pack verification (${{ github.event_name }})
 
+# Automated requests currently receive Cloudflare HTTP 403. Keep this workflow
+# manual until Fantasy Six Pack provides an authorized automated-access path.
 on:
   workflow_dispatch:
-  schedule:
-    # GitHub schedules use UTC. This makes one Fantasy Six Pack page request daily.
-    - cron: "37 10 * * *"
 
 permissions:
   contents: read

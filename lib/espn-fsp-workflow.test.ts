@@ -18,14 +18,14 @@ describe("daily espn-fsp import automation", () => {
     );
   });
 
-  it("runs once daily on GitHub with manual dispatch and server secrets", () => {
+  it("keeps hosted verification manual until automated access is available", () => {
     const workflow = readProjectFile(
-      ".github/workflows/daily-espn-fsp-import.yml",
+      ".github/workflows/manual-espn-fsp-import.yml",
     );
 
     expect(workflow).toContain("workflow_dispatch:");
-    expect(workflow).toContain('cron: "37 10 * * *"');
-    expect(workflow.match(/cron:/g)).toHaveLength(1);
+    expect(workflow).not.toContain("schedule:");
+    expect(workflow).not.toContain("cron:");
     expect(workflow).toContain("npm run import:espn-fsp");
     expect(workflow).toContain("SUPABASE_URL: ${{ secrets.SUPABASE_URL }}");
     expect(workflow).toContain(
