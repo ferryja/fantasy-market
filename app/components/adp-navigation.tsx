@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import {
+  getComparisonViews,
   isScoringFormatAvailable,
   type AdpProvider,
   type AdpScoringFormat,
@@ -26,17 +27,30 @@ const selectedClass = "bg-indigo-600 text-white";
 const availableClass = "text-slate-600 hover:bg-slate-100 hover:text-slate-950";
 const unavailableClass = "cursor-not-allowed text-slate-300";
 
-function viewHref(provider: AdpProvider, scoringFormat: AdpScoringFormat) {
+function viewHref(
+  provider: AdpProvider,
+  scoringFormat: AdpScoringFormat,
+  comparisonSourceSlug?: string,
+) {
   const supportedFormat =
     provider === "espn"
       ? "ppr"
       : provider === "underdog"
         ? "half_ppr"
         : scoringFormat;
-  return `/?provider=${provider}&format=${supportedFormat}`;
+  const baseHref = `/?provider=${provider}&format=${supportedFormat}`;
+  return comparisonSourceSlug
+    ? `${baseHref}&compare=${comparisonSourceSlug}`
+    : baseHref;
 }
 
-export function AdpNavigation({ view }: { view: AdpView }) {
+export function AdpNavigation({
+  view,
+  comparisonSourceSlug,
+}: {
+  view: AdpView;
+  comparisonSourceSlug?: string;
+}) {
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center">
       <nav
@@ -49,7 +63,11 @@ export function AdpNavigation({ view }: { view: AdpView }) {
             <Link
               aria-current={isSelected ? "page" : undefined}
               className={`${controlClass} ${isSelected ? selectedClass : availableClass}`}
-              href={viewHref(option.provider, view.scoringFormat)}
+              href={viewHref(
+                option.provider,
+                view.scoringFormat,
+                comparisonSourceSlug,
+              )}
               key={option.provider}
             >
               {option.label}
@@ -85,10 +103,44 @@ export function AdpNavigation({ view }: { view: AdpView }) {
             <Link
               aria-current={isSelected ? "page" : undefined}
               className={`${controlClass} ${isSelected ? selectedClass : availableClass}`}
-              href={viewHref(view.provider, option.scoringFormat)}
+              href={viewHref(
+                view.provider,
+                option.scoringFormat,
+                comparisonSourceSlug,
+              )}
               key={option.scoringFormat}
             >
               {option.label}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <nav
+        aria-label="Compare against platform"
+        className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-200 bg-white p-1 shadow-sm"
+      >
+        <span className="px-2 text-xs font-bold tracking-wide text-slate-500 uppercase">
+          Compare
+        </span>
+        <Link
+          aria-current={!comparisonSourceSlug ? "true" : undefined}
+          className={`${controlClass} ${!comparisonSourceSlug ? selectedClass : availableClass}`}
+          href={viewHref(view.provider, view.scoringFormat)}
+        >
+          No comparison
+        </Link>
+        {getComparisonViews(view).map((comparisonView) => {
+          const isSelected =
+            comparisonSourceSlug === comparisonView.sourceSlug;
+          return (
+            <Link
+              aria-current={isSelected ? "true" : undefined}
+              className={`${controlClass} ${isSelected ? selectedClass : availableClass}`}
+              href={`${viewHref(view.provider, view.scoringFormat)}&compare=${comparisonView.sourceSlug}`}
+              key={comparisonView.sourceSlug}
+            >
+              {comparisonView.providerLabel} {comparisonView.label}
             </Link>
           );
         })}

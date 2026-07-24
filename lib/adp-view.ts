@@ -50,6 +50,31 @@ const UNDERDOG_HALF_PPR_VIEW: AdpView = {
   attribution: "Underdog NFL Best Ball public rankings API",
 };
 
+const ADP_VIEWS: AdpView[] = [
+  HALF_PPR_VIEW,
+  PPR_VIEW,
+  ESPN_PPR_VIEW,
+  UNDERDOG_HALF_PPR_VIEW,
+];
+
+export function getComparisonViews(baseView: AdpView): AdpView[] {
+  return ADP_VIEWS.filter((view) => view.sourceSlug !== baseView.sourceSlug);
+}
+
+export function resolveComparisonView(
+  sourceSlug: string | string[] | undefined,
+  baseView: AdpView,
+): AdpView | null {
+  const selectedSlug = Array.isArray(sourceSlug) ? sourceSlug[0] : sourceSlug;
+  return (
+    ADP_VIEWS.find(
+      (view) =>
+        view.sourceSlug === selectedSlug &&
+        view.sourceSlug !== baseView.sourceSlug,
+    ) ?? null
+  );
+}
+
 export function isScoringFormatAvailable(
   provider: AdpProvider,
   scoringFormat: AdpScoringFormat,

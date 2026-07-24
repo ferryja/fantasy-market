@@ -19,6 +19,9 @@ describe("AdpNavigation", () => {
     expect(markup).toContain("Half-PPR");
     expect(markup).toContain("PPR");
     expect(markup).toContain('href="/?provider=underdog&amp;format=half_ppr"');
+    expect(markup).toContain('aria-label="Compare against platform"');
+    expect(markup).toContain("No comparison");
+    expect(markup).toContain("Underdog Half-PPR");
   });
 
   it("selects Underdog and disables unavailable PPR", () => {
@@ -30,5 +33,19 @@ describe("AdpNavigation", () => {
     expect(markup).toContain('href="/?provider=underdog&amp;format=half_ppr"');
     expect(markup).toContain('aria-disabled="true"');
     expect(markup).toContain("PPR is not available from Underdog");
+  });
+
+  it("preserves a valid comparison while switching the base view", () => {
+    const markup = renderToStaticMarkup(
+      <AdpNavigation
+        comparisonSourceSlug="underdog-half-ppr"
+        view={resolveAdpView("sleeper", "half_ppr")}
+      />,
+    );
+
+    expect(markup).toContain(
+      'href="/?provider=sleeper&amp;format=ppr&amp;compare=underdog-half-ppr"',
+    );
+    expect(markup).toContain('aria-current="true"');
   });
 });

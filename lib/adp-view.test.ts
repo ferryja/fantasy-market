@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  getComparisonViews,
   isScoringFormatAvailable,
+  resolveComparisonView,
   resolveAdpView,
 } from "./adp-view";
 
@@ -62,5 +64,29 @@ describe("resolveAdpView", () => {
     expect(resolveAdpView("sleeper", "standard").scoringFormat).toBe(
       "half_ppr",
     );
+  });
+});
+
+describe("comparison views", () => {
+  it("resolves a comparison source while rejecting the base source", () => {
+    const base = resolveAdpView("sleeper", "half_ppr");
+
+    expect(resolveComparisonView("underdog-half-ppr", base)?.provider).toBe(
+      "underdog",
+    );
+    expect(resolveComparisonView("sleeper-half-ppr", base)).toBeNull();
+    expect(resolveComparisonView("not-a-source", base)).toBeNull();
+  });
+
+  it("offers every source except the selected base source", () => {
+    expect(
+      getComparisonViews(resolveAdpView("espn", "ppr")).map(
+        (view) => view.sourceSlug,
+      ),
+    ).toEqual([
+      "sleeper-half-ppr",
+      "sleeper-ppr",
+      "underdog-half-ppr",
+    ]);
   });
 });

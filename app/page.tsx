@@ -2,7 +2,12 @@ import { connection } from "next/server";
 
 import { AdpNavigation } from "@/app/components/adp-navigation";
 import { PlayerPhoto } from "@/app/components/player-photo";
-import { resolveAdpView } from "@/lib/adp-view";
+import {
+  buildAdpComparison,
+  getGapColor,
+  getGapMagnitude,
+} from "@/lib/adp-comparison";
+import { resolveAdpView, resolveComparisonView } from "@/lib/adp-view";
 import {
   createSupabaseServerClient,
   getLatestAdpSnapshot,
@@ -27,6 +32,7 @@ interface HomeProps {
   searchParams: Promise<{
     provider?: string | string[];
     format?: string | string[];
+    compare?: string | string[];
   }>;
 }
 
@@ -36,27 +42,39 @@ export default async function Home({ searchParams }: HomeProps) {
   const season = requireSeason();
   const params = await searchParams;
   const view = resolveAdpView(params.provider, params.format);
+  const comparisonView = resolveComparisonView(params.compare, view);
   const importCommand =
     view.provider === "espn"
       ? "npm run import:espn-fsp"
       : view.provider === "underdog"
         ? "npm run import:underdog"
         : "npm run import:sleeper";
-  const rows = await getLatestAdpSnapshot(createSupabaseServerClient(), {
-    season,
-    sourceSlug: view.sourceSlug,
-  });
-  const updatedAt = rows[0]?.snapshotAt
+  const client = createSupabaseServerClient();
+  const [baseRows, comparisonRows] = await Promise.all([
+    getLatestAdpSnapshot(client, {
+      season,
+      sourceSlug: view.sourceSlug,
+    }),
+    comparisonView
+      ? getLatestAdpSnapshot(client, {
+          season,
+          sourceSlug: comparisonView.sourceSlug,
+        })
+      : Promise.resolve([]),
+  ]);
+  const rows = buildAdpComparison(baseRows, comparisonRows);
+  const maximumGap = getGapMagnitude(rows);
+  const updatedAt = baseRows[0]?.snapshotAt
     ? new Intl.DateTimeFormat("en-US", {
         dateStyle: "medium",
         timeStyle: "short",
         timeZone: "UTC",
-      }).format(new Date(rows[0].snapshotAt))
+      }).format(new Date(baseRows[0].snapshotAt))
     : null;
 
   return (
     <main className="min-h-screen bg-slate-50 text-slate-950">
-      <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <header className="mb-8 border-b border-slate-200 pb-7">
           <p className="mb-2 text-sm font-semibold tracking-widest text-indigo-600 uppercase">
             Fantasy Market
@@ -67,8 +85,15 @@ export default async function Home({ searchParams }: HomeProps) {
                 {season} Fantasy Football ADP
               </h1>
               <p className="mt-2 text-slate-600">
-                {view.providerLabel} {view.label} rankings, ordered by average draft
-                position.
+                Platform A is {view.providerLabel} {view.label}
+                {comparisonView ? (
+                  <>
+                    ; comparing against Platform B, {comparisonView.providerLabel}{" "}
+                    {comparisonView.label}. Positive gaps are values available later on B.
+                  </>
+                ) : (
+                  ". Pick a comparison platform to reveal values and fades."
+                )}
               </p>
             </div>
             <div className="flex gap-3 text-sm">
@@ -84,9 +109,9 @@ export default async function Home({ searchParams }: HomeProps) {
           </div>
         </header>
 
-        <AdpNavigation view={view} />
+        <AdpNavigation comparisonSourceSlug={comparisonView?.sourceSlug} view={view} />
 
-        {rows.length === 0 ? (
+        {baseRows.length === 0 ? (
           <section className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
             <h2 className="text-lg font-semibold">No ADP snapshot imported yet</h2>
             <p className="mt-2 text-sm text-slate-600">
@@ -96,11 +121,17 @@ export default async function Home({ searchParams }: HomeProps) {
           </section>
         ) : (
           <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            {comparisonView ? (
+              <div className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                <strong className="text-slate-900">Gap = B − A.</strong> Positive is value
+                (green); negative is fade (red). Color intensity scales smoothly to the
+                largest absolute gap in this comparison.
+              </div>
+            ) : null}
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left">
                 <caption className="sr-only">
-                  {season} {view.providerLabel} {view.label} average draft position
-                  rankings
+                  {season} {view.providerLabel} {view.label} average draft position rankings
                 </caption>
                 <thead className="bg-slate-100 text-xs font-semibold tracking-wide text-slate-600 uppercase">
                   <tr>
@@ -108,14 +139,24 @@ export default async function Home({ searchParams }: HomeProps) {
                     <th className="px-4 py-3" scope="col">Player</th>
                     <th className="px-4 py-3" scope="col">Pos</th>
                     <th className="px-4 py-3" scope="col">Team</th>
-                    <th className="px-4 py-3 text-right" scope="col">ADP</th>
+                    <th className="px-4 py-3 text-right" scope="col">
+                      {view.providerLabel} {view.label} ADP
+                    </th>
+                    {comparisonView ? (
+                      <>
+                        <th className="px-4 py-3 text-right" scope="col">
+                          {comparisonView.providerLabel} {comparisonView.label} ADP
+                        </th>
+                        <th className="px-4 py-3 text-right" scope="col">Value / Fade (B − A)</th>
+                      </>
+                    ) : null}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {rows.map((row, index) => (
                     <tr className="transition-colors hover:bg-slate-50" key={row.playerId}>
                       <td className="px-4 py-3 text-right text-sm tabular-nums text-slate-500">
-                        {index + 1}
+                        {row.baseAdp === null ? "—" : index + 1}
                       </td>
                       <th className="whitespace-nowrap px-4 py-3 font-semibold" scope="row">
                         <div className="flex items-center gap-3">
@@ -135,8 +176,28 @@ export default async function Home({ searchParams }: HomeProps) {
                       </td>
                       <td className="px-4 py-3 text-sm text-slate-600">{row.team ?? "FA"}</td>
                       <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums">
-                        {row.adp.toFixed(1)}
+                        {row.baseAdp?.toFixed(1) ?? "—"}
                       </td>
+                      {comparisonView ? (
+                        <>
+                          <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums">
+                            {row.comparisonAdp?.toFixed(1) ?? "—"}
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            {row.gap === null ? (
+                              <span className="text-slate-400">—</span>
+                            ) : (
+                              <span
+                                className="inline-flex min-w-20 justify-center rounded-md px-2.5 py-1 font-mono text-sm font-bold tabular-nums"
+                                style={getGapColor(row.gap, maximumGap)}
+                                title={`${row.gap > 0 ? "Value" : row.gap < 0 ? "Fade" : "Neutral"}: Platform B minus Platform A`}
+                              >
+                                {row.gap > 0 ? "+" : ""}{row.gap.toFixed(1)}
+                              </span>
+                            )}
+                          </td>
+                        </>
+                      ) : null}
                     </tr>
                   ))}
                 </tbody>
@@ -146,7 +207,9 @@ export default async function Home({ searchParams }: HomeProps) {
         )}
 
         <footer className="mt-5 text-xs text-slate-500">
-          Source: {view.attribution} · Snapshot data is stored in Supabase.
+          Source: {view.attribution}
+          {comparisonView ? ` · Compared with ${comparisonView.attribution}` : ""} · Snapshot
+          data is stored in Supabase.
         </footer>
       </div>
     </main>
