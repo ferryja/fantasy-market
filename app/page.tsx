@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 
+import { PlayerPhoto } from "@/app/components/player-photo";
 import { resolveAdpView } from "@/lib/adp-view";
 import {
   createSupabaseServerClient,
@@ -131,7 +132,13 @@ export default async function Home({ searchParams }: HomeProps) {
                         {index + 1}
                       </td>
                       <th className="whitespace-nowrap px-4 py-3 font-semibold" scope="row">
-                        {row.fullName}
+                        <div className="flex items-center gap-3">
+                          <PlayerPhoto
+                            playerId={row.sleeperPlayerId}
+                            playerName={row.fullName}
+                          />
+                          <span>{row.fullName}</span>
+                        </div>
                       </th>
                       <td className="px-4 py-3">
                         <span
