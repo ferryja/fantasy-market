@@ -4,6 +4,7 @@ import {
   type SleeperScoringFormat,
 } from "./sleeper-adp";
 import type { GoogleSheetsEspnAdpEntry } from "./google-sheets-espn-adp";
+import type { UnderdogAdpEntry } from "./underdog-adp";
 
 export interface AdpSnapshotInsert {
   playerId: string;
@@ -145,6 +146,84 @@ export function resolveGoogleSheetsEspnAdpEntries(
   return { resolved, unmatchedNames };
 }
 
+export interface ResolvedUnderdogEntry {
+  entry: UnderdogAdpEntry;
+  providerPlayer: ProviderPlayer;
+}
+
+export function resolveUnderdogAdpEntries(
+  entries: UnderdogAdpEntry[],
+  canonicalPlayers: CanonicalPlayer[],
+): ResolvedUnderdogEntry[] {
+  const canonicalByExternalId = new Map<string, CanonicalPlayer>();
+  const canonicalByNameAndPosition = new Map<string, CanonicalPlayer[]>();
+
+  for (const player of canonicalPlayers) {
+    const identity = player.externalIds.find(
+      (candidate) => candidate.provider === "underdog",
+    );
+    if (identity) {
+      canonicalByExternalId.set(identity.externalId, player);
+    }
+    addToIndex(
+      canonicalByNameAndPosition,
+      `${normalizeIdentityPart(player.fullName)}:${player.position}`,
+      player,
+    );
+  }
+
+  const resolvedCanonicalIds = new Map<string, string>();
+  return entries.map((entry) => {
+    let canonicalPlayer = canonicalByExternalId.get(entry.underdogPlayerId);
+    if (!canonicalPlayer) {
+      const matches =
+        canonicalByNameAndPosition.get(
+          `${normalizeIdentityPart(entry.fullName)}:${entry.position}`,
+        ) ?? [];
+      if (matches.length > 1) {
+        throw new Error(
+          `Underdog player ${entry.fullName} has multiple canonical matches at ${entry.position}`,
+        );
+      }
+      canonicalPlayer = matches[0];
+      const existingUnderdogIdentity = canonicalPlayer?.externalIds.find(
+        (candidate) => candidate.provider === "underdog",
+      );
+      if (
+        existingUnderdogIdentity &&
+        existingUnderdogIdentity.externalId !== entry.underdogPlayerId
+      ) {
+        throw new Error(
+          `Canonical player ${canonicalPlayer.fullName} is already linked to Underdog player ${existingUnderdogIdentity.externalId}`,
+        );
+      }
+    }
+
+    if (canonicalPlayer) {
+      const priorExternalId = resolvedCanonicalIds.get(canonicalPlayer.id);
+      if (priorExternalId && priorExternalId !== entry.underdogPlayerId) {
+        throw new Error(
+          `Underdog players ${priorExternalId} and ${entry.underdogPlayerId} resolve to the same canonical player`,
+        );
+      }
+      resolvedCanonicalIds.set(canonicalPlayer.id, entry.underdogPlayerId);
+    }
+
+    return {
+      entry,
+      providerPlayer: {
+        externalId: entry.underdogPlayerId,
+        canonicalPlayerId: canonicalPlayer?.id,
+        firstName: canonicalPlayer?.firstName ?? entry.firstName,
+        lastName: canonicalPlayer?.lastName ?? entry.lastName,
+        fullName: canonicalPlayer?.fullName ?? entry.fullName,
+        position: canonicalPlayer?.position ?? entry.position,
+        team: canonicalPlayer?.team ?? entry.team,
+      },
+    };
+  });
+}
+
 export interface AdpSnapshotRepository {
   upsertPlayers(
     provider: string,
@@ -220,6 +299,51 @@ export async function importGoogleSheetsEspnAdpSnapshot(
     skipped: resolution.unmatchedNames.length,
     snapshotAt,
   };
+}
+
+interface ImportUnderdogAdpOptions {
+  minimumEntries?: number;
+}
+
+export async function importUnderdogAdpSnapshot(
+  entries: UnderdogAdpEntry[],
+  repository: GoogleSheetsEspnAdpRepository,
+  snapshotDate = new Date(),
+  { minimumEntries = 200 }: ImportUnderdogAdpOptions = {},
+): Promise<AdpImportResult> {
+  if (entries.length < minimumEntries) {
+    throw new Error(
+      `Underdog ADP returned ${entries.length} players; expected at least ${minimumEntries}`,
+    );
+  }
+
+  const snapshotAt = snapshotDate.toISOString();
+  const canonicalPlayers = await repository.getCanonicalPlayers();
+  const resolved = resolveUnderdogAdpEntries(entries, canonicalPlayers);
+  const providerPlayers = resolved.map(({ providerPlayer }) => providerPlayer);
+  const playerIds = await repository.upsertPlayers("underdog", providerPlayers);
+  const sourceId = await repository.getSourceId("underdog-half-ppr");
+  const snapshots = resolved.map(
+    ({ entry, providerPlayer }): AdpSnapshotInsert => {
+      const playerId = playerIds.get(providerPlayer.externalId);
+      if (!playerId) {
+        throw new Error(
+          `Database did not return an id for Underdog player ${providerPlayer.externalId}`,
+        );
+      }
+      return {
+        playerId,
+        sourceId,
+        season: entry.season,
+        adp: entry.adp,
+        snapshotAt,
+        sourceUpdatedAt: entry.sourceUpdatedAt,
+      };
+    },
+  );
+
+  await repository.insertSnapshots(snapshots);
+  return { imported: snapshots.length, snapshotAt };
 }
 
 export async function importSleeperAdpSnapshot(

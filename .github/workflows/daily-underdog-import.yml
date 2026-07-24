@@ -1,0 +1,38 @@
+name: Daily Underdog ADP import
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "47 10 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-underdog-adp-import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      NFL_SEASON: ${{ secrets.NFL_SEASON }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Import Underdog ADP snapshot
+        run: npm run import:underdog

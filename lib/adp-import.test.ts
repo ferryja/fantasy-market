@@ -4,10 +4,13 @@ import {
   importGoogleSheetsEspnAdpSnapshot,
   importSleeperAdpFormats,
   importSleeperAdpSnapshot,
+  importUnderdogAdpSnapshot,
   resolveGoogleSheetsEspnAdpEntries,
+  resolveUnderdogAdpEntries,
 } from "./adp-import";
 import type { GoogleSheetsEspnAdpEntry } from "./google-sheets-espn-adp";
 import type { SleeperAdpEntry } from "./sleeper-adp";
+import type { UnderdogAdpEntry } from "./underdog-adp";
 
 const players: SleeperAdpEntry[] = [
   {
@@ -420,5 +423,185 @@ describe("importSleeperAdpSnapshot", () => {
       importSleeperAdpSnapshot(players, repository),
     ).rejects.toThrow("Database did not return an id for Sleeper player 4984");
     expect(repository.insertSnapshots).not.toHaveBeenCalled();
+  });
+});
+
+const underdogPlayers: UnderdogAdpEntry[] = [
+  {
+    underdogPlayerId: "ud-bijan",
+    firstName: "Bijan",
+    lastName: "Robinson",
+    fullName: "Bijan Robinson",
+    position: "RB",
+    team: "ATL",
+    adp: 1.1,
+    season: 2026,
+    scoringFormat: "half_ppr",
+    sourceUpdatedAt: null,
+  },
+  {
+    underdogPlayerId: "ud-rookie",
+    firstName: "Future",
+    lastName: "Rookie",
+    fullName: "Future Rookie",
+    position: "WR",
+    team: null,
+    adp: 30.2,
+    season: 2026,
+    scoringFormat: "half_ppr",
+    sourceUpdatedAt: null,
+  },
+];
+
+describe("resolveUnderdogAdpEntries", () => {
+  it("prefers existing provider ids, then unique normalized name and position", () => {
+    const canonicalPlayers = [
+      {
+        id: "player-bijan",
+        firstName: "Bijan",
+        lastName: "Robinson",
+        fullName: "Bijan Robinson",
+        position: "RB",
+        team: "ATL",
+        externalIds: [{ provider: "underdog", externalId: "ud-bijan" }],
+      },
+      {
+        id: "player-rookie",
+        firstName: "Future",
+        lastName: "Rookie Jr.",
+        fullName: "Future Rookie Jr.",
+        position: "WR",
+        team: null,
+        externalIds: [],
+      },
+    ];
+
+    expect(resolveUnderdogAdpEntries(underdogPlayers, canonicalPlayers)).toEqual([
+      {
+        entry: underdogPlayers[0],
+        providerPlayer: {
+          externalId: "ud-bijan",
+          canonicalPlayerId: "player-bijan",
+          firstName: "Bijan",
+          lastName: "Robinson",
+          fullName: "Bijan Robinson",
+          position: "RB",
+          team: "ATL",
+        },
+      },
+      {
+        entry: underdogPlayers[1],
+        providerPlayer: {
+          externalId: "ud-rookie",
+          canonicalPlayerId: "player-rookie",
+          firstName: "Future",
+          lastName: "Rookie Jr.",
+          fullName: "Future Rookie Jr.",
+          position: "WR",
+          team: null,
+        },
+      },
+    ]);
+  });
+
+  it("rejects ambiguous name and position matches", () => {
+    const duplicate = {
+      id: "player-1",
+      firstName: "Future",
+      lastName: "Rookie",
+      fullName: "Future Rookie",
+      position: "WR",
+      team: null,
+      externalIds: [],
+    };
+
+    expect(() =>
+      resolveUnderdogAdpEntries([underdogPlayers[1]], [
+        duplicate,
+        { ...duplicate, id: "player-2" },
+      ]),
+    ).toThrow("Underdog player Future Rookie has multiple canonical matches at WR");
+  });
+});
+
+describe("importUnderdogAdpSnapshot", () => {
+  it("upserts canonical identities and inserts one append-only snapshot batch", async () => {
+    const repository = {
+      getCanonicalPlayers: vi.fn().mockResolvedValue([
+        {
+          id: "player-bijan",
+          firstName: "Bijan",
+          lastName: "Robinson",
+          fullName: "Bijan Robinson",
+          position: "RB",
+          team: "ATL",
+          externalIds: [],
+        },
+      ]),
+      upsertPlayers: vi.fn().mockResolvedValue(
+        new Map([
+          ["ud-bijan", "player-bijan"],
+          ["ud-rookie", "player-rookie"],
+        ]),
+      ),
+      getSourceId: vi.fn().mockResolvedValue(10),
+      insertSnapshots: vi.fn().mockResolvedValue(undefined),
+    };
+    const snapshotDate = new Date("2026-07-24T12:00:00.000Z");
+
+    const result = await importUnderdogAdpSnapshot(
+      underdogPlayers,
+      repository,
+      snapshotDate,
+      { minimumEntries: 2 },
+    );
+
+    expect(repository.upsertPlayers).toHaveBeenCalledWith("underdog", [
+      expect.objectContaining({
+        externalId: "ud-bijan",
+        canonicalPlayerId: "player-bijan",
+      }),
+      expect.objectContaining({
+        externalId: "ud-rookie",
+        canonicalPlayerId: undefined,
+      }),
+    ]);
+    expect(repository.getSourceId).toHaveBeenCalledWith("underdog-half-ppr");
+    expect(repository.insertSnapshots).toHaveBeenCalledWith([
+      {
+        playerId: "player-bijan",
+        sourceId: 10,
+        season: 2026,
+        adp: 1.1,
+        snapshotAt: snapshotDate.toISOString(),
+        sourceUpdatedAt: null,
+      },
+      {
+        playerId: "player-rookie",
+        sourceId: 10,
+        season: 2026,
+        adp: 30.2,
+        snapshotAt: snapshotDate.toISOString(),
+        sourceUpdatedAt: null,
+      },
+    ]);
+    expect(result).toEqual({ imported: 2, snapshotAt: snapshotDate.toISOString() });
+  });
+
+  it("fails before database writes when the normalized feed is too small", async () => {
+    const repository = {
+      getCanonicalPlayers: vi.fn(),
+      upsertPlayers: vi.fn(),
+      getSourceId: vi.fn(),
+      insertSnapshots: vi.fn(),
+    };
+
+    await expect(
+      importUnderdogAdpSnapshot(underdogPlayers.slice(0, 1), repository, new Date(), {
+        minimumEntries: 2,
+      }),
+    ).rejects.toThrow("Underdog ADP returned 1 players; expected at least 2");
+    expect(repository.getCanonicalPlayers).not.toHaveBeenCalled();
+    expect(repository.upsertPlayers).not.toHaveBeenCalled();
   });
 });
