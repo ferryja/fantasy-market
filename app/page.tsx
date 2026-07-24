@@ -127,7 +127,7 @@ export default async function Home({ searchParams }: HomeProps) {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {rows.map((row, index) => (
-                    <tr className="transition-colors hover:bg-slate-50" key={row.sleeperPlayerId}>
+                    <tr className="transition-colors hover:bg-slate-50" key={row.playerId}>
                       <td className="px-4 py-3 text-right text-sm tabular-nums text-slate-500">
                         {index + 1}
                       </td>

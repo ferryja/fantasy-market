@@ -3,8 +3,8 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
   AdpSnapshotInsert,
   AdpSnapshotRepository,
+  ProviderPlayer,
 } from "./adp-import";
-import type { SleeperAdpEntry } from "./sleeper-adp";
 
 interface ServerEnvironment {
   [key: string]: string | undefined;
@@ -45,7 +45,8 @@ function throwDatabaseError(operation: string, error: { message: string } | null
 }
 
 export interface LatestAdpRow {
-  sleeperPlayerId: string;
+  playerId: string;
+  sleeperPlayerId: string | null;
   fullName: string;
   position: string;
   team: string | null;
@@ -63,16 +64,24 @@ interface JoinedSnapshotRow {
   snapshot_at: string;
   players:
     | {
-        sleeper_id: string;
+        id: string;
         full_name: string;
         position: string;
         team: string | null;
+        player_external_ids:
+          | { provider_key: string; external_id: string }
+          | Array<{ provider_key: string; external_id: string }>
+          | null;
       }
     | Array<{
-        sleeper_id: string;
+        id: string;
         full_name: string;
         position: string;
         team: string | null;
+        player_external_ids:
+          | { provider_key: string; external_id: string }
+          | Array<{ provider_key: string; external_id: string }>
+          | null;
       }>;
 }
 
@@ -106,7 +115,7 @@ export async function getLatestAdpSnapshot(
   const { data, error } = await client
     .from("adp_snapshots")
     .select(
-      "adp,snapshot_at,players!inner(sleeper_id,full_name,position,team)",
+      "adp,snapshot_at,players!inner(id,full_name,position,team,player_external_ids(provider_key,external_id))",
     )
     .eq("source_id", source.id)
     .eq("season", season)
@@ -119,8 +128,17 @@ export async function getLatestAdpSnapshot(
     if (!player) {
       throw new Error("ADP snapshot row is missing joined player metadata");
     }
+    const externalIds = Array.isArray(player.player_external_ids)
+      ? player.player_external_ids
+      : player.player_external_ids
+        ? [player.player_external_ids]
+        : [];
+    const sleeperIdentity = externalIds.find(
+      (identity) => identity.provider_key === "sleeper",
+    );
     return {
-      sleeperPlayerId: player.sleeper_id,
+      playerId: player.id,
+      sleeperPlayerId: sleeperIdentity?.external_id ?? null,
       fullName: player.full_name,
       position: player.position,
       team: player.team,
@@ -134,23 +152,27 @@ export function createSupabaseAdpRepository(
   client: SupabaseClient,
 ): AdpSnapshotRepository {
   return {
-    async upsertPlayers(players: SleeperAdpEntry[]) {
+    async upsertPlayers(provider: string, players: ProviderPlayer[]) {
       const rows = players.map((player) => ({
-        sleeper_id: player.sleeperPlayerId,
+        external_id: player.externalId,
+        canonical_player_id: player.canonicalPlayerId ?? null,
         first_name: player.firstName,
         last_name: player.lastName,
         full_name: player.fullName,
         position: player.position,
         team: player.team,
       }));
-      const { data, error } = await client
-        .from("players")
-        .upsert(rows, { onConflict: "sleeper_id" })
-        .select("id,sleeper_id");
+      const { data, error } = await client.rpc("upsert_players_for_provider", {
+        p_provider: provider,
+        p_players: rows,
+      });
 
       throwDatabaseError("Failed to upsert players", error);
       return new Map(
-        (data ?? []).map((row) => [String(row.sleeper_id), String(row.id)]),
+        (data ?? []).map((row: { external_id: unknown; player_id: unknown }) => [
+          String(row.external_id),
+          String(row.player_id),
+        ]),
       );
     },
 

@@ -13,8 +13,21 @@ export interface AdpSnapshotInsert {
   sourceUpdatedAt: string | null;
 }
 
+export interface ProviderPlayer {
+  externalId: string;
+  canonicalPlayerId?: string;
+  firstName: string;
+  lastName: string;
+  fullName: string;
+  position: string;
+  team: string | null;
+}
+
 export interface AdpSnapshotRepository {
-  upsertPlayers(players: SleeperAdpEntry[]): Promise<Map<string, string>>;
+  upsertPlayers(
+    provider: string,
+    players: ProviderPlayer[],
+  ): Promise<Map<string, string>>;
   getSourceId(slug: string): Promise<number>;
   insertSnapshots(snapshots: AdpSnapshotInsert[]): Promise<void>;
 }
@@ -35,7 +48,17 @@ export async function importSleeperAdpSnapshot(
     return { imported: 0, snapshotAt };
   }
 
-  const playerIds = await repository.upsertPlayers(players);
+  const playerIds = await repository.upsertPlayers(
+    "sleeper",
+    players.map((player) => ({
+      externalId: player.sleeperPlayerId,
+      firstName: player.firstName,
+      lastName: player.lastName,
+      fullName: player.fullName,
+      position: player.position,
+      team: player.team,
+    })),
+  );
   const snapshots = players.map((player): Omit<AdpSnapshotInsert, "sourceId"> => {
     const playerId = playerIds.get(player.sleeperPlayerId);
     if (!playerId) {

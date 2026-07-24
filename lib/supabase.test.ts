@@ -1,7 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
-import { getLatestAdpSnapshot } from "./supabase";
+import type { ProviderPlayer } from "./adp-import";
+import {
+  createSupabaseAdpRepository,
+  getLatestAdpSnapshot,
+} from "./supabase";
 
 function queryResult(data: unknown, error: { message: string } | null = null) {
   const result = { data, error };
@@ -32,20 +36,26 @@ describe("getLatestAdpSnapshot", () => {
         adp: 1.9,
         snapshot_at: "2026-07-23T22:33:05.768Z",
         players: {
-          sleeper_id: "9509",
+          id: "player-uuid-1",
           full_name: "Bijan Robinson",
           position: "RB",
           team: "ATL",
+          player_external_ids: [
+            { provider_key: "sleeper", external_id: "9509" },
+          ],
         },
       },
       {
         adp: 24.2,
         snapshot_at: "2026-07-23T22:33:05.768Z",
         players: {
-          sleeper_id: "4984",
+          id: "player-uuid-2",
           full_name: "Josh Allen",
           position: "QB",
           team: "BUF",
+          player_external_ids: [
+            { provider_key: "sleeper", external_id: "4984" },
+          ],
         },
       },
     ]);
@@ -61,6 +71,7 @@ describe("getLatestAdpSnapshot", () => {
 
     expect(result).toEqual([
       {
+        playerId: "player-uuid-1",
         sleeperPlayerId: "9509",
         fullName: "Bijan Robinson",
         position: "RB",
@@ -69,6 +80,7 @@ describe("getLatestAdpSnapshot", () => {
         snapshotAt: "2026-07-23T22:33:05.768Z",
       },
       {
+        playerId: "player-uuid-2",
         sleeperPlayerId: "4984",
         fullName: "Josh Allen",
         position: "QB",
@@ -82,6 +94,41 @@ describe("getLatestAdpSnapshot", () => {
     expect(client.from).toHaveBeenNthCalledWith(3, "adp_snapshots");
   });
 
+  it("returns a null photo id when a canonical player has no Sleeper mapping", async () => {
+    const client = {
+      from: vi
+        .fn()
+        .mockReturnValueOnce(queryResult({ id: 8 }))
+        .mockReturnValueOnce(
+          queryResult({ snapshot_at: "2026-07-23T22:33:05.768Z" }),
+        )
+        .mockReturnValueOnce(
+          queryResult([
+            {
+              adp: 3.2,
+              snapshot_at: "2026-07-23T22:33:05.768Z",
+              players: {
+                id: "player-uuid-3",
+                full_name: "Future Rookie",
+                position: "WR",
+                team: null,
+                player_external_ids: [
+                  { provider_key: "espn", external_id: "espn-123" },
+                ],
+              },
+            },
+          ]),
+        ),
+    } as unknown as SupabaseClient;
+
+    const result = await getLatestAdpSnapshot(client, {
+      season: 2026,
+      sourceSlug: "espn-ppr",
+    });
+
+    expect(result[0].sleeperPlayerId).toBeNull();
+  });
+
   it("returns an empty list when no snapshot has been imported", async () => {
     const client = {
       from: vi
@@ -93,5 +140,45 @@ describe("getLatestAdpSnapshot", () => {
     await expect(
       getLatestAdpSnapshot(client, { season: 2026 }),
     ).resolves.toEqual([]);
+  });
+});
+
+describe("createSupabaseAdpRepository", () => {
+  it("resolves provider identities through the canonical player RPC", async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: [{ external_id: "9509", player_id: "player-uuid-1" }],
+      error: null,
+    });
+    const client = { rpc } as unknown as SupabaseClient;
+    const repository = createSupabaseAdpRepository(client);
+    const players: ProviderPlayer[] = [
+      {
+        externalId: "9509",
+        canonicalPlayerId: "player-uuid-1",
+        firstName: "Bijan",
+        lastName: "Robinson",
+        fullName: "Bijan Robinson",
+        position: "RB",
+        team: "ATL",
+      },
+    ];
+
+    const result = await repository.upsertPlayers("sleeper", players);
+
+    expect(rpc).toHaveBeenCalledWith("upsert_players_for_provider", {
+      p_provider: "sleeper",
+      p_players: [
+        {
+          external_id: "9509",
+          canonical_player_id: "player-uuid-1",
+          first_name: "Bijan",
+          last_name: "Robinson",
+          full_name: "Bijan Robinson",
+          position: "RB",
+          team: "ATL",
+        },
+      ],
+    });
+    expect(result).toEqual(new Map([["9509", "player-uuid-1"]]));
   });
 });

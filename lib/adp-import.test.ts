@@ -53,7 +53,24 @@ describe("importSleeperAdpSnapshot", () => {
       snapshotAt,
     );
 
-    expect(repository.upsertPlayers).toHaveBeenCalledWith(players);
+    expect(repository.upsertPlayers).toHaveBeenCalledWith("sleeper", [
+      {
+        externalId: "9509",
+        firstName: "Bijan",
+        lastName: "Robinson",
+        fullName: "Bijan Robinson",
+        position: "RB",
+        team: "ATL",
+      },
+      {
+        externalId: "4984",
+        firstName: "Josh",
+        lastName: "Allen",
+        fullName: "Josh Allen",
+        position: "QB",
+        team: "BUF",
+      },
+    ]);
     expect(repository.getSourceId).toHaveBeenCalledWith("sleeper-half-ppr");
     expect(repository.insertSnapshots).toHaveBeenCalledWith([
       {

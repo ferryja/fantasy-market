@@ -9,16 +9,16 @@ import {
 } from "@/lib/player-photo";
 
 interface PlayerPhotoProps {
-  playerId: string;
+  playerId: string | null;
   playerName: string;
 }
 
 export function PlayerPhoto({ playerId, playerName }: PlayerPhotoProps) {
-  const [hasError, setHasError] = useState(false);
+  const [hasError, setHasError] = useState(playerId === null);
   const className =
     "h-11 w-11 shrink-0 rounded-full bg-slate-100 ring-1 ring-slate-200";
 
-  if (hasError) {
+  if (hasError || !playerId) {
     return (
       <span
         aria-label={`${playerName} photo unavailable`}
