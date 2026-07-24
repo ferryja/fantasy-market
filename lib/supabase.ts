@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import type {
   AdpSnapshotInsert,
-  AdpSnapshotRepository,
+  FantasySixPackAdpRepository,
   ProviderPlayer,
 } from "./adp-import";
 
@@ -148,10 +148,44 @@ export async function getLatestAdpSnapshot(
   });
 }
 
+interface CanonicalPlayerRow {
+  id: string;
+  first_name: string;
+  last_name: string;
+  full_name: string;
+  position: string;
+  team: string | null;
+  player_external_ids:
+    | Array<{ provider_key: string; external_id: string }>
+    | null;
+}
+
 export function createSupabaseAdpRepository(
   client: SupabaseClient,
-): AdpSnapshotRepository {
+): FantasySixPackAdpRepository {
   return {
+    async getCanonicalPlayers() {
+      const { data, error } = await client
+        .from("players")
+        .select(
+          "id,first_name,last_name,full_name,position,team,player_external_ids(provider_key,external_id)",
+        );
+      throwDatabaseError("Failed to load canonical players", error);
+
+      return ((data ?? []) as unknown as CanonicalPlayerRow[]).map((player) => ({
+        id: player.id,
+        firstName: player.first_name,
+        lastName: player.last_name,
+        fullName: player.full_name,
+        position: player.position,
+        team: player.team,
+        externalIds: (player.player_external_ids ?? []).map((identity) => ({
+          provider: identity.provider_key,
+          externalId: identity.external_id,
+        })),
+      }));
+    },
+
     async upsertPlayers(provider: string, players: ProviderPlayer[]) {
       const rows = players.map((player) => ({
         external_id: player.externalId,

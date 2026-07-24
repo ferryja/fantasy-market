@@ -144,6 +144,43 @@ describe("getLatestAdpSnapshot", () => {
 });
 
 describe("createSupabaseAdpRepository", () => {
+  it("loads canonical players with provider identities for reconciliation", async () => {
+    const playersQuery = queryResult([
+      {
+        id: "player-uuid-1",
+        first_name: "Michael",
+        last_name: "Wilson",
+        full_name: "Michael Wilson",
+        position: "WR",
+        team: "ARI",
+        player_external_ids: [
+          { provider_key: "sleeper", external_id: "9221" },
+          { provider_key: "espn-fsp", external_id: "wr:michaelwilson" },
+        ],
+      },
+    ]);
+    const client = {
+      from: vi.fn().mockReturnValue(playersQuery),
+    } as unknown as SupabaseClient;
+    const repository = createSupabaseAdpRepository(client);
+
+    await expect(repository.getCanonicalPlayers()).resolves.toEqual([
+      {
+        id: "player-uuid-1",
+        firstName: "Michael",
+        lastName: "Wilson",
+        fullName: "Michael Wilson",
+        position: "WR",
+        team: "ARI",
+        externalIds: [
+          { provider: "sleeper", externalId: "9221" },
+          { provider: "espn-fsp", externalId: "wr:michaelwilson" },
+        ],
+      },
+    ]);
+    expect(client.from).toHaveBeenCalledWith("players");
+  });
+
   it("resolves provider identities through the canonical player RPC", async () => {
     const rpc = vi.fn().mockResolvedValue({
       data: [{ external_id: "9509", player_id: "player-uuid-1" }],

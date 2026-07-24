@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  importFantasySixPackEspnAdpSnapshot,
   importSleeperAdpFormats,
   importSleeperAdpSnapshot,
+  resolveFantasySixPackProviderPlayers,
 } from "./adp-import";
+import type { FantasySixPackEspnAdpEntry } from "./fantasy-six-pack-adp";
 import type { SleeperAdpEntry } from "./sleeper-adp";
 
 const players: SleeperAdpEntry[] = [
@@ -32,6 +35,213 @@ const players: SleeperAdpEntry[] = [
     sourceUpdatedAt: "2026-07-23T12:00:00.000Z",
   },
 ];
+
+const fspEntries: FantasySixPackEspnAdpEntry[] = [
+  {
+    firstName: "Mike",
+    lastName: "Wilson",
+    fullName: "Mike Wilson",
+    position: "WR",
+    team: "ARI",
+    adp: 116.6,
+    season: 2026,
+    sourceUpdatedAt: null,
+  },
+  {
+    firstName: "Kyle",
+    lastName: "Allen",
+    fullName: "Kyle Allen",
+    position: "QB",
+    team: "BUF",
+    adp: 150,
+    season: 2026,
+    sourceUpdatedAt: null,
+  },
+];
+
+describe("resolveFantasySixPackProviderPlayers", () => {
+  it("reuses conservative canonical matches and preserves canonical metadata", () => {
+    const canonicalPlayers = [
+      {
+        id: "player-michael-wilson",
+        firstName: "Michael",
+        lastName: "Wilson",
+        fullName: "Michael Wilson",
+        position: "WR",
+        team: "ARI",
+        externalIds: [
+          { provider: "espn-fsp", externalId: "wr:michaelwilson" },
+        ],
+      },
+      {
+        id: "player-josh-allen",
+        firstName: "Josh",
+        lastName: "Allen",
+        fullName: "Josh Allen",
+        position: "QB",
+        team: "BUF",
+        externalIds: [],
+      },
+    ];
+
+    expect(
+      resolveFantasySixPackProviderPlayers(fspEntries, canonicalPlayers),
+    ).toEqual([
+      {
+        externalId: "wr:michaelwilson",
+        canonicalPlayerId: "player-michael-wilson",
+        firstName: "Michael",
+        lastName: "Wilson",
+        fullName: "Michael Wilson",
+        position: "WR",
+        team: "ARI",
+      },
+      {
+        externalId: "qb:kyleallen",
+        firstName: "Kyle",
+        lastName: "Allen",
+        fullName: "Kyle Allen",
+        position: "QB",
+        team: "BUF",
+      },
+    ]);
+  });
+
+  it("rejects two source rows resolving to the same canonical player", () => {
+    const canonicalPlayers = [
+      {
+        id: "player-michael-wilson",
+        firstName: "Michael",
+        lastName: "Wilson",
+        fullName: "Michael Wilson",
+        position: "WR",
+        team: "ARI",
+        externalIds: [],
+      },
+    ];
+    const duplicateIdentityEntries = [
+      fspEntries[0],
+      {
+        ...fspEntries[0],
+        firstName: "Michael",
+        fullName: "Michael Wilson",
+        adp: 117,
+      },
+    ];
+
+    expect(() =>
+      resolveFantasySixPackProviderPlayers(
+        duplicateIdentityEntries,
+        canonicalPlayers,
+      ),
+    ).toThrow(
+      "Fantasy Six Pack rows Mike Wilson and Michael Wilson resolve to the same canonical player",
+    );
+  });
+
+  it("rejects duplicate synthetic espn-fsp identities", () => {
+    const suffixCollisionEntries = [
+      {
+        ...fspEntries[0],
+        firstName: "Marvin",
+        lastName: "Harrison",
+        fullName: "Marvin Harrison",
+      },
+      {
+        ...fspEntries[0],
+        firstName: "Marvin",
+        lastName: "Harrison Jr.",
+        fullName: "Marvin Harrison Jr.",
+      },
+    ];
+
+    expect(() =>
+      resolveFantasySixPackProviderPlayers(suffixCollisionEntries, []),
+    ).toThrow(
+      "Fantasy Six Pack rows Marvin Harrison and Marvin Harrison Jr. share espn-fsp identity wr:marvinharrison",
+    );
+  });
+});
+
+describe("importFantasySixPackEspnAdpSnapshot", () => {
+  it("resolves espn-fsp identities and inserts one shared snapshot batch", async () => {
+    const canonicalPlayers = [
+      {
+        id: "player-michael-wilson",
+        firstName: "Michael",
+        lastName: "Wilson",
+        fullName: "Michael Wilson",
+        position: "WR",
+        team: "ARI",
+        externalIds: [
+          { provider: "espn-fsp", externalId: "wr:michaelwilson" },
+        ],
+      },
+    ];
+    const repository = {
+      getCanonicalPlayers: vi.fn().mockResolvedValue(canonicalPlayers),
+      upsertPlayers: vi.fn().mockResolvedValue(
+        new Map([
+          ["wr:michaelwilson", "player-michael-wilson"],
+          ["qb:kyleallen", "player-kyle-allen"],
+        ]),
+      ),
+      getSourceId: vi.fn().mockResolvedValue(9),
+      insertSnapshots: vi.fn().mockResolvedValue(undefined),
+    };
+    const snapshotDate = new Date("2026-07-24T05:00:00.000Z");
+
+    const result = await importFantasySixPackEspnAdpSnapshot(
+      fspEntries,
+      repository,
+      snapshotDate,
+    );
+
+    expect(repository.getCanonicalPlayers).toHaveBeenCalledOnce();
+    expect(repository.upsertPlayers).toHaveBeenCalledWith("espn-fsp", [
+      {
+        externalId: "wr:michaelwilson",
+        canonicalPlayerId: "player-michael-wilson",
+        firstName: "Michael",
+        lastName: "Wilson",
+        fullName: "Michael Wilson",
+        position: "WR",
+        team: "ARI",
+      },
+      {
+        externalId: "qb:kyleallen",
+        firstName: "Kyle",
+        lastName: "Allen",
+        fullName: "Kyle Allen",
+        position: "QB",
+        team: "BUF",
+      },
+    ]);
+    expect(repository.getSourceId).toHaveBeenCalledWith("espn-fsp");
+    expect(repository.insertSnapshots).toHaveBeenCalledWith([
+      {
+        playerId: "player-michael-wilson",
+        sourceId: 9,
+        season: 2026,
+        adp: 116.6,
+        snapshotAt: snapshotDate.toISOString(),
+        sourceUpdatedAt: null,
+      },
+      {
+        playerId: "player-kyle-allen",
+        sourceId: 9,
+        season: 2026,
+        adp: 150,
+        snapshotAt: snapshotDate.toISOString(),
+        sourceUpdatedAt: null,
+      },
+    ]);
+    expect(result).toEqual({
+      imported: 2,
+      snapshotAt: snapshotDate.toISOString(),
+    });
+  });
+});
 
 describe("importSleeperAdpSnapshot", () => {
   it("upserts players and inserts one shared snapshot batch", async () => {
