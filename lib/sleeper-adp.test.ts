@@ -154,17 +154,23 @@ describe("fetchSleeperAdp", () => {
   });
 
   it.runIf(process.env.LIVE_SLEEPER_TEST === "1")(
-    "normalizes the live Sleeper projections response",
+    "normalizes live Sleeper half-PPR and PPR projections",
     async () => {
       const season = Number(process.env.NFL_SEASON ?? "2026");
-      const players = await fetchSleeperAdp({ season });
 
-      expect(players.length).toBeGreaterThan(100);
-      expect(players[0].adp).toBeLessThanOrEqual(players.at(-1)!.adp);
-      expect(players.every((player) => player.season === season)).toBe(true);
-      expect(players.every((player) => player.adp > 0 && player.adp < 999)).toBe(
-        true,
-      );
+      for (const scoringFormat of ["half_ppr", "ppr"] as const) {
+        const players = await fetchSleeperAdp({ season, scoringFormat });
+
+        expect(players.length).toBeGreaterThan(100);
+        expect(players[0].adp).toBeLessThanOrEqual(players.at(-1)!.adp);
+        expect(players.every((player) => player.season === season)).toBe(true);
+        expect(
+          players.every((player) => player.scoringFormat === scoringFormat),
+        ).toBe(true);
+        expect(players.every((player) => player.adp > 0 && player.adp < 999)).toBe(
+          true,
+        );
+      }
     },
     30_000,
   );

@@ -8,21 +8,25 @@ async function main() {
     throw new Error("NFL_SEASON must be an integer in .env.local");
   }
 
-  const [{ importSleeperAdpSnapshot }, { fetchSleeperAdp }, supabaseModule] =
-    await Promise.all([
-      import("../lib/adp-import"),
-      import("../lib/sleeper-adp"),
-      import("../lib/supabase"),
-    ]);
+  const [{ importSleeperAdpFormats }, supabaseModule] = await Promise.all([
+    import("../lib/adp-import"),
+    import("../lib/supabase"),
+  ]);
 
-  const players = await fetchSleeperAdp({ season });
   const client = supabaseModule.createSupabaseServerClient();
   const repository = supabaseModule.createSupabaseAdpRepository(client);
-  const result = await importSleeperAdpSnapshot(players, repository);
+  const results = await importSleeperAdpFormats({
+    season,
+    scoringFormats: ["half_ppr", "ppr"],
+    repository,
+  });
 
-  console.log(
-    `Imported ${result.imported} Sleeper half-PPR ADP rows at ${result.snapshotAt}`,
-  );
+  for (const result of results) {
+    const label = result.scoringFormat === "half_ppr" ? "half-PPR" : "PPR";
+    console.log(
+      `Imported ${result.imported} Sleeper ${label} ADP rows at ${result.snapshotAt}`,
+    );
+  }
 }
 
 void main().catch((error: unknown) => {
