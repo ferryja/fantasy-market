@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import type { GapSort } from "../../lib/adp-comparison";
 import {
   getComparisonViews,
   isScoringFormatAvailable,
@@ -31,6 +32,9 @@ function viewHref(
   provider: AdpProvider,
   scoringFormat: AdpScoringFormat,
   comparisonSourceSlug?: string,
+  selectedViews: AdpView[] = [],
+  gapSort: GapSort = null,
+  averageSort = false,
 ) {
   const supportedFormat =
     provider === "espn"
@@ -39,17 +43,32 @@ function viewHref(
         ? "half_ppr"
         : scoringFormat;
   const baseHref = `/?provider=${provider}&format=${supportedFormat}`;
-  return comparisonSourceSlug
+  const comparisonHref = comparisonSourceSlug
     ? `${baseHref}&compare=${comparisonSourceSlug}`
     : baseHref;
+  const averageQuery = selectedViews
+    .map((view) => `&average=${view.sourceSlug}`)
+    .join("");
+  const sortQuery = averageSort
+    ? "&averageSort=adp"
+    : gapSort
+      ? `&gapSort=${gapSort}`
+      : "";
+  return `${comparisonHref}${averageQuery}${sortQuery}`;
 }
 
 export function AdpNavigation({
   view,
   comparisonSourceSlug,
+  selectedViews = [],
+  gapSort = null,
+  averageSort = false,
 }: {
   view: AdpView;
   comparisonSourceSlug?: string;
+  selectedViews?: AdpView[];
+  gapSort?: GapSort;
+  averageSort?: boolean;
 }) {
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -67,6 +86,9 @@ export function AdpNavigation({
                 option.provider,
                 view.scoringFormat,
                 comparisonSourceSlug,
+                selectedViews,
+                gapSort,
+                averageSort,
               )}
               key={option.provider}
             >
@@ -107,6 +129,9 @@ export function AdpNavigation({
                 view.provider,
                 option.scoringFormat,
                 comparisonSourceSlug,
+                selectedViews,
+                gapSort,
+                averageSort,
               )}
               key={option.scoringFormat}
             >
@@ -126,7 +151,14 @@ export function AdpNavigation({
         <Link
           aria-current={!comparisonSourceSlug ? "true" : undefined}
           className={`${controlClass} ${!comparisonSourceSlug ? selectedClass : availableClass}`}
-          href={viewHref(view.provider, view.scoringFormat)}
+          href={viewHref(
+            view.provider,
+            view.scoringFormat,
+            undefined,
+            selectedViews,
+            gapSort,
+            averageSort,
+          )}
         >
           No comparison
         </Link>
@@ -137,7 +169,14 @@ export function AdpNavigation({
             <Link
               aria-current={isSelected ? "true" : undefined}
               className={`${controlClass} ${isSelected ? selectedClass : availableClass}`}
-              href={`${viewHref(view.provider, view.scoringFormat)}&compare=${comparisonView.sourceSlug}`}
+              href={viewHref(
+                view.provider,
+                view.scoringFormat,
+                comparisonView.sourceSlug,
+                selectedViews,
+                gapSort,
+                averageSort,
+              )}
               key={comparisonView.sourceSlug}
             >
               {comparisonView.providerLabel} {comparisonView.label}

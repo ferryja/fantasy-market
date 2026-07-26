@@ -11,18 +11,25 @@ describe("ADP page source selection", () => {
     expect(page).toContain("compare?: string | string[]");
     expect(page).toContain("player?: string | string[]");
     expect(page).toContain("gapSort?: string | string[]");
+    expect(page).toContain("average?: string | string[]");
+    expect(page).toContain("averageSort?: string | string[]");
     expect(page).toContain("resolveAdpView(params.provider, params.format)");
     expect(page).toContain("resolveComparisonView(params.compare, view)");
     expect(page).toContain("buildAdpComparison(baseRows, comparisonRows)");
     expect(page).toContain("resolveGapSort(params.gapSort)");
-    expect(page).toContain("sortAdpComparison(comparison, gapSort)");
+    expect(page).toContain("sortAdpComparison(consensus, gapSort)");
+    expect(page).toContain("resolveConsensusViews(params.average)");
+    expect(page).toContain("buildConsensusAdp");
+    expect(page).toContain("sortConsensusAdp");
+    expect(page).toContain("<AdpConsensusControls");
     expect(page).toContain("<AdpSortControls");
-    expect(page).toContain(
-      "<AdpNavigation comparisonSourceSlug={comparisonView?.sourceSlug} view={view} />",
-    );
+    expect(page).toContain("<AdpNavigation");
+    expect(page).toContain("selectedViews={selectedAverageViews}");
     expect(page).toContain("{view.providerLabel} {view.label} ADP");
     expect(page).toContain("B − A");
     expect(page).toContain("getGapColor(row.gap, maximumGap)");
+    expect(page).toContain("Selected average ADP");
+    expect(page).toContain("averageSourceCount");
     expect(page).toContain("getPlayerAdpHistory(client");
     expect(page).toContain("<AdpTrendChart");
     expect(page).toContain("View trend");

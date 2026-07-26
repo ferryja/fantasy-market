@@ -2,6 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Fragment } from "react";
 
+import { AdpConsensusControls } from "@/app/components/adp-consensus-controls";
 import { AdpNavigation } from "@/app/components/adp-navigation";
 import { AdpSortControls } from "@/app/components/adp-sort-controls";
 import { AdpTrendChart } from "@/app/components/adp-trend-chart";
@@ -13,7 +14,16 @@ import {
   resolveGapSort,
   sortAdpComparison,
 } from "@/lib/adp-comparison";
-import { resolveAdpView, resolveComparisonView } from "@/lib/adp-view";
+import {
+  buildConsensusAdp,
+  resolveAverageSort,
+  sortConsensusAdp,
+} from "@/lib/adp-consensus";
+import {
+  resolveAdpView,
+  resolveComparisonView,
+  resolveConsensusViews,
+} from "@/lib/adp-view";
 import {
   createSupabaseServerClient,
   getLatestAdpSnapshot,
@@ -42,6 +52,8 @@ interface HomeProps {
     compare?: string | string[];
     player?: string | string[];
     gapSort?: string | string[];
+    average?: string | string[];
+    averageSort?: string | string[];
   }>;
 }
 
@@ -58,23 +70,41 @@ export default async function Home({ searchParams }: HomeProps) {
       : view.provider === "underdog"
         ? "npm run import:underdog"
         : "npm run import:sleeper";
+  const selectedAverageViews = resolveConsensusViews(params.average);
+  const averageViews =
+    selectedAverageViews.length >= 2 ? selectedAverageViews : [];
+  const sourceSlugs = [
+    ...new Set([
+      view.sourceSlug,
+      ...(comparisonView ? [comparisonView.sourceSlug] : []),
+      ...averageViews.map((item) => item.sourceSlug),
+    ]),
+  ];
   const client = createSupabaseServerClient();
-  const [baseRows, comparisonRows] = await Promise.all([
-    getLatestAdpSnapshot(client, {
-      season,
-      sourceSlug: view.sourceSlug,
-    }),
-    comparisonView
-      ? getLatestAdpSnapshot(client, {
-          season,
-          sourceSlug: comparisonView.sourceSlug,
-        })
-      : Promise.resolve([]),
-  ]);
+  const snapshots = await Promise.all(
+    sourceSlugs.map((sourceSlug) =>
+      getLatestAdpSnapshot(client, { season, sourceSlug }),
+    ),
+  );
+  const rowsBySource = new Map(
+    sourceSlugs.map((sourceSlug, index) => [sourceSlug, snapshots[index]]),
+  );
+  const baseRows = rowsBySource.get(view.sourceSlug) ?? [];
+  const comparisonRows = comparisonView
+    ? (rowsBySource.get(comparisonView.sourceSlug) ?? [])
+    : [];
   const comparison = buildAdpComparison(baseRows, comparisonRows);
+  const consensus = buildConsensusAdp(
+    comparison,
+    averageViews.map((item) => rowsBySource.get(item.sourceSlug) ?? []),
+  );
   const maximumGap = getGapMagnitude(comparison);
-  const gapSort = resolveGapSort(params.gapSort);
-  const rows = sortAdpComparison(comparison, gapSort);
+  const averageSort =
+    averageViews.length >= 2 && resolveAverageSort(params.averageSort);
+  const gapSort = averageSort ? null : resolveGapSort(params.gapSort);
+  const rows = averageSort
+    ? sortConsensusAdp(consensus)
+    : sortAdpComparison(consensus, gapSort);
   const requestedPlayerId = Array.isArray(params.player)
     ? params.player[0]
     : params.player;
@@ -91,8 +121,15 @@ export default async function Home({ searchParams }: HomeProps) {
   const comparisonQuery = comparisonView
     ? `&compare=${comparisonView.sourceSlug}`
     : "";
-  const gapSortQuery = gapSort ? `&gapSort=${gapSort}` : "";
-  const basePageHref = `/?provider=${view.provider}&format=${view.scoringFormat}${comparisonQuery}${gapSortQuery}`;
+  const averageQuery = selectedAverageViews
+    .map((item) => `&average=${item.sourceSlug}`)
+    .join("");
+  const sortQuery = averageSort
+    ? "&averageSort=adp"
+    : gapSort
+      ? `&gapSort=${gapSort}`
+      : "";
+  const basePageHref = `/?provider=${view.provider}&format=${view.scoringFormat}${comparisonQuery}${averageQuery}${sortQuery}`;
   const updatedAt = baseRows[0]?.snapshotAt
     ? new Intl.DateTimeFormat("en-US", {
         dateStyle: "medium",
@@ -138,7 +175,20 @@ export default async function Home({ searchParams }: HomeProps) {
           </div>
         </header>
 
-        <AdpNavigation comparisonSourceSlug={comparisonView?.sourceSlug} view={view} />
+        <AdpNavigation
+          averageSort={averageSort}
+          comparisonSourceSlug={comparisonView?.sourceSlug}
+          gapSort={gapSort}
+          selectedViews={selectedAverageViews}
+          view={view}
+        />
+        <AdpConsensusControls
+          averageSort={averageSort}
+          comparisonView={comparisonView}
+          gapSort={gapSort}
+          selectedViews={selectedAverageViews}
+          view={view}
+        />
 
         {baseRows.length === 0 ? (
           <section className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
@@ -150,18 +200,37 @@ export default async function Home({ searchParams }: HomeProps) {
           </section>
         ) : (
           <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-            {comparisonView ? (
+            {comparisonView || selectedAverageViews.length > 0 ? (
               <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between">
-                <p>
-                  <strong className="text-slate-900">Gap = B − A.</strong> Positive is value
-                  (green); negative is fade (red). Color intensity scales smoothly to the
-                  largest absolute gap in this comparison.
-                </p>
-                <AdpSortControls
-                  comparisonView={comparisonView}
-                  gapSort={gapSort}
-                  view={view}
-                />
+                <div className="space-y-1">
+                  {comparisonView ? (
+                    <p>
+                      <strong className="text-slate-900">Gap = B − A.</strong> Positive is
+                      value (green); negative is fade (red). Color intensity scales smoothly
+                      to the largest absolute gap in this comparison.
+                    </p>
+                  ) : null}
+                  {averageViews.length >= 2 ? (
+                    <p>
+                      <strong className="text-slate-900">Selected-source average.</strong>{" "}
+                      Missing source ADPs are skipped so players stay visible; coverage shows
+                      how many selected sources contributed.
+                    </p>
+                  ) : selectedAverageViews.length === 1 ? (
+                    <p className="font-medium text-amber-700">
+                      Select at least one more source to calculate an average.
+                    </p>
+                  ) : null}
+                </div>
+                {comparisonView || averageViews.length >= 2 ? (
+                  <AdpSortControls
+                    averageSort={averageSort}
+                    comparisonView={comparisonView}
+                    gapSort={gapSort}
+                    selectedViews={selectedAverageViews}
+                    view={view}
+                  />
+                ) : null}
               </div>
             ) : null}
             <div className="overflow-x-auto">
@@ -185,6 +254,11 @@ export default async function Home({ searchParams }: HomeProps) {
                         </th>
                         <th className="px-4 py-3 text-right" scope="col">Value / Fade (B − A)</th>
                       </>
+                    ) : null}
+                    {averageViews.length >= 2 ? (
+                      <th className="px-4 py-3 text-right" scope="col">
+                        Selected average ADP
+                      </th>
                     ) : null}
                   </tr>
                 </thead>
@@ -255,10 +329,30 @@ export default async function Home({ searchParams }: HomeProps) {
                               </td>
                             </>
                           ) : null}
+                          {averageViews.length >= 2 ? (
+                            <td
+                              className="px-4 py-3 text-right"
+                              title={`${row.averageSourceCount} of ${averageViews.length} selected sources have an ADP`}
+                            >
+                              <span className="block font-mono font-semibold tabular-nums">
+                                {row.averageAdp?.toFixed(1) ?? "—"}
+                              </span>
+                              <span className="text-xs text-slate-500">
+                                {row.averageSourceCount}/{averageViews.length} sources
+                              </span>
+                            </td>
+                          ) : null}
                         </tr>
                         {isSelected ? (
                           <tr className="bg-indigo-50/50">
-                            <td className="p-4" colSpan={comparisonView ? 7 : 5}>
+                            <td
+                              className="p-4"
+                              colSpan={
+                                5 +
+                                (comparisonView ? 2 : 0) +
+                                (averageViews.length >= 2 ? 1 : 0)
+                              }
+                            >
                               <AdpTrendChart
                                 platformLabel={`${view.providerLabel} ${view.label}`}
                                 playerName={row.fullName}

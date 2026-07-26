@@ -12,50 +12,74 @@ const availableClass =
 export function AdpSortControls({
   view,
   comparisonView,
+  selectedViews,
   gapSort,
+  averageSort,
 }: {
   view: AdpView;
-  comparisonView: AdpView;
+  comparisonView: AdpView | null;
+  selectedViews: AdpView[];
   gapSort: GapSort;
+  averageSort: boolean;
 }) {
-  const baseHref = `/?provider=${view.provider}&format=${view.scoringFormat}&compare=${comparisonView.sourceSlug}`;
+  const comparisonQuery = comparisonView
+    ? `&compare=${comparisonView.sourceSlug}`
+    : "";
+  const averageQuery = selectedViews
+    .map((item) => `&average=${item.sourceSlug}`)
+    .join("");
+  const baseHref = `/?provider=${view.provider}&format=${view.scoringFormat}${comparisonQuery}${averageQuery}`;
   const options: Array<{
     label: string;
-    sort: GapSort;
     href: string;
+    isSelected: boolean;
   }> = [
-    { label: "Base rank", sort: null, href: baseHref },
     {
-      label: "Biggest values",
-      sort: "value",
-      href: `${baseHref}&gapSort=value`,
-    },
-    {
-      label: "Biggest fades",
-      sort: "fade",
-      href: `${baseHref}&gapSort=fade`,
+      label: "Base rank",
+      href: baseHref,
+      isSelected: !gapSort && !averageSort,
     },
   ];
 
+  if (comparisonView) {
+    options.push(
+      {
+        label: "Biggest values",
+        href: `${baseHref}&gapSort=value`,
+        isSelected: gapSort === "value" && !averageSort,
+      },
+      {
+        label: "Biggest fades",
+        href: `${baseHref}&gapSort=fade`,
+        isSelected: gapSort === "fade" && !averageSort,
+      },
+    );
+  }
+
+  if (selectedViews.length >= 2) {
+    options.push({
+      label: "Lowest average ADP",
+      href: `${baseHref}&averageSort=adp`,
+      isSelected: averageSort,
+    });
+  }
+
   return (
-    <nav aria-label="Sort comparison" className="flex flex-wrap items-center gap-2">
+    <nav aria-label="Sort ADP table" className="flex flex-wrap items-center gap-2">
       <span className="text-xs font-bold tracking-wide text-slate-500 uppercase">
         Sort
       </span>
-      {options.map((option) => {
-        const isSelected = option.sort === gapSort;
-        return (
-          <Link
-            aria-current={isSelected ? "page" : undefined}
-            className={`${controlClass} ${isSelected ? selectedClass : availableClass}`}
-            href={option.href}
-            key={option.label}
-            scroll={false}
-          >
-            {option.label}
-          </Link>
-        );
-      })}
+      {options.map((option) => (
+        <Link
+          aria-current={option.isSelected ? "page" : undefined}
+          className={`${controlClass} ${option.isSelected ? selectedClass : availableClass}`}
+          href={option.href}
+          key={option.label}
+          scroll={false}
+        >
+          {option.label}
+        </Link>
+      ))}
     </nav>
   );
 }

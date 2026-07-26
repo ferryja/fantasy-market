@@ -2,32 +2,45 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { AdpSortControls } from "../app/components/adp-sort-controls";
-import { resolveAdpView, resolveComparisonView } from "./adp-view";
+import {
+  resolveAdpView,
+  resolveComparisonView,
+  resolveConsensusViews,
+} from "./adp-view";
 
 describe("AdpSortControls", () => {
-  it("renders clear base, value-first, and fade-first sort choices", () => {
+  it("renders base, comparison-gap, and selected-source average sort choices", () => {
     const view = resolveAdpView("sleeper", "half_ppr");
     const comparisonView = resolveComparisonView("underdog-half-ppr", view)!;
     const markup = renderToStaticMarkup(
       <AdpSortControls
+        averageSort
         comparisonView={comparisonView}
-        gapSort="value"
+        gapSort={null}
+        selectedViews={resolveConsensusViews([
+          "sleeper-half-ppr",
+          "espn-fsp",
+        ])}
         view={view}
       />,
     );
 
-    expect(markup).toContain('aria-label="Sort comparison"');
+    expect(markup).toContain('aria-label="Sort ADP table"');
     expect(markup).toContain("Base rank");
     expect(markup).toContain("Biggest values");
     expect(markup).toContain("Biggest fades");
+    expect(markup).toContain("Lowest average ADP");
     expect(markup).toContain(
-      'href="/?provider=sleeper&amp;format=half_ppr&amp;compare=underdog-half-ppr"',
+      'href="/?provider=sleeper&amp;format=half_ppr&amp;compare=underdog-half-ppr&amp;average=sleeper-half-ppr&amp;average=espn-fsp"',
     );
     expect(markup).toContain(
-      'href="/?provider=sleeper&amp;format=half_ppr&amp;compare=underdog-half-ppr&amp;gapSort=value"',
+      'href="/?provider=sleeper&amp;format=half_ppr&amp;compare=underdog-half-ppr&amp;average=sleeper-half-ppr&amp;average=espn-fsp&amp;gapSort=value"',
     );
     expect(markup).toContain(
-      'href="/?provider=sleeper&amp;format=half_ppr&amp;compare=underdog-half-ppr&amp;gapSort=fade"',
+      'href="/?provider=sleeper&amp;format=half_ppr&amp;compare=underdog-half-ppr&amp;average=sleeper-half-ppr&amp;average=espn-fsp&amp;gapSort=fade"',
+    );
+    expect(markup).toContain(
+      'href="/?provider=sleeper&amp;format=half_ppr&amp;compare=underdog-half-ppr&amp;average=sleeper-half-ppr&amp;average=espn-fsp&amp;averageSort=adp"',
     );
     expect(markup).toContain('aria-current="page"');
   });

@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { AdpNavigation } from "../app/components/adp-navigation";
-import { resolveAdpView } from "./adp-view";
+import { resolveAdpView, resolveConsensusViews } from "./adp-view";
 
 describe("AdpNavigation", () => {
   it("renders separate provider and scoring controls for ESPN", () => {
@@ -38,13 +38,18 @@ describe("AdpNavigation", () => {
   it("preserves a valid comparison while switching the base view", () => {
     const markup = renderToStaticMarkup(
       <AdpNavigation
+        averageSort
         comparisonSourceSlug="underdog-half-ppr"
+        selectedViews={resolveConsensusViews([
+          "sleeper-half-ppr",
+          "espn-fsp",
+        ])}
         view={resolveAdpView("sleeper", "half_ppr")}
       />,
     );
 
     expect(markup).toContain(
-      'href="/?provider=sleeper&amp;format=ppr&amp;compare=underdog-half-ppr"',
+      'href="/?provider=sleeper&amp;format=ppr&amp;compare=underdog-half-ppr&amp;average=sleeper-half-ppr&amp;average=espn-fsp&amp;averageSort=adp"',
     );
     expect(markup).toContain('aria-current="true"');
   });

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildAdpComparison } from "./adp-comparison";
 import {
   buildConsensusAdp,
+  resolveAverageSort,
   sortConsensusAdp,
 } from "./adp-consensus";
 import type { LatestAdpRow } from "./supabase";
@@ -78,6 +79,12 @@ describe("buildConsensusAdp", () => {
 });
 
 describe("sortConsensusAdp", () => {
+  it("recognizes the average ADP sort query", () => {
+    expect(resolveAverageSort("adp")).toBe(true);
+    expect(resolveAverageSort(["other", "adp"])).toBe(false);
+    expect(resolveAverageSort(undefined)).toBe(false);
+  });
+
   it("sorts lower average ADP first without mutating rows and keeps missing averages last", () => {
     const rows = buildConsensusAdp(
       buildAdpComparison(

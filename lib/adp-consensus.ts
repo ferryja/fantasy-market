@@ -53,6 +53,13 @@ export function buildConsensusAdp(
   return result;
 }
 
+export function resolveAverageSort(
+  value: string | string[] | undefined,
+): boolean {
+  const selected = Array.isArray(value) ? value[0] : value;
+  return selected === "adp";
+}
+
 export function sortConsensusAdp(
   rows: ConsensusAdpRow[],
 ): ConsensusAdpRow[] {

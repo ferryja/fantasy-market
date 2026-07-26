@@ -46,10 +46,10 @@ export function resolveGapSort(
   return selected === "value" || selected === "fade" ? selected : null;
 }
 
-export function sortAdpComparison(
-  rows: AdpComparisonRow[],
+export function sortAdpComparison<T extends AdpComparisonRow>(
+  rows: T[],
   sort: GapSort,
-): AdpComparisonRow[] {
+): T[] {
   if (!sort) {
     return rows;
   }
