@@ -3,12 +3,15 @@ import { connection } from "next/server";
 import { Fragment } from "react";
 
 import { AdpNavigation } from "@/app/components/adp-navigation";
+import { AdpSortControls } from "@/app/components/adp-sort-controls";
 import { AdpTrendChart } from "@/app/components/adp-trend-chart";
 import { PlayerPhoto } from "@/app/components/player-photo";
 import {
   buildAdpComparison,
   getGapColor,
   getGapMagnitude,
+  resolveGapSort,
+  sortAdpComparison,
 } from "@/lib/adp-comparison";
 import { resolveAdpView, resolveComparisonView } from "@/lib/adp-view";
 import {
@@ -38,6 +41,7 @@ interface HomeProps {
     format?: string | string[];
     compare?: string | string[];
     player?: string | string[];
+    gapSort?: string | string[];
   }>;
 }
 
@@ -67,8 +71,10 @@ export default async function Home({ searchParams }: HomeProps) {
         })
       : Promise.resolve([]),
   ]);
-  const rows = buildAdpComparison(baseRows, comparisonRows);
-  const maximumGap = getGapMagnitude(rows);
+  const comparison = buildAdpComparison(baseRows, comparisonRows);
+  const maximumGap = getGapMagnitude(comparison);
+  const gapSort = resolveGapSort(params.gapSort);
+  const rows = sortAdpComparison(comparison, gapSort);
   const requestedPlayerId = Array.isArray(params.player)
     ? params.player[0]
     : params.player;
@@ -85,7 +91,8 @@ export default async function Home({ searchParams }: HomeProps) {
   const comparisonQuery = comparisonView
     ? `&compare=${comparisonView.sourceSlug}`
     : "";
-  const basePageHref = `/?provider=${view.provider}&format=${view.scoringFormat}${comparisonQuery}`;
+  const gapSortQuery = gapSort ? `&gapSort=${gapSort}` : "";
+  const basePageHref = `/?provider=${view.provider}&format=${view.scoringFormat}${comparisonQuery}${gapSortQuery}`;
   const updatedAt = baseRows[0]?.snapshotAt
     ? new Intl.DateTimeFormat("en-US", {
         dateStyle: "medium",
@@ -144,10 +151,17 @@ export default async function Home({ searchParams }: HomeProps) {
         ) : (
           <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
             {comparisonView ? (
-              <div className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-                <strong className="text-slate-900">Gap = B − A.</strong> Positive is value
-                (green); negative is fade (red). Color intensity scales smoothly to the
-                largest absolute gap in this comparison.
+              <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between">
+                <p>
+                  <strong className="text-slate-900">Gap = B − A.</strong> Positive is value
+                  (green); negative is fade (red). Color intensity scales smoothly to the
+                  largest absolute gap in this comparison.
+                </p>
+                <AdpSortControls
+                  comparisonView={comparisonView}
+                  gapSort={gapSort}
+                  view={view}
+                />
               </div>
             ) : null}
             <div className="overflow-x-auto">

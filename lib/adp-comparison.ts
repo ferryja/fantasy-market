@@ -37,6 +37,30 @@ export function buildAdpComparison(
   return [...matchedBaseRows, ...comparisonOnlyRows];
 }
 
+export type GapSort = "value" | "fade" | null;
+
+export function resolveGapSort(
+  value: string | string[] | undefined,
+): GapSort {
+  const selected = Array.isArray(value) ? value[0] : value;
+  return selected === "value" || selected === "fade" ? selected : null;
+}
+
+export function sortAdpComparison(
+  rows: AdpComparisonRow[],
+  sort: GapSort,
+): AdpComparisonRow[] {
+  if (!sort) {
+    return rows;
+  }
+
+  return [...rows].sort((left, right) => {
+    if (left.gap === null) return right.gap === null ? 0 : 1;
+    if (right.gap === null) return -1;
+    return sort === "value" ? right.gap - left.gap : left.gap - right.gap;
+  });
+}
+
 export function getGapMagnitude(rows: AdpComparisonRow[]): number {
   return Math.max(
     0,

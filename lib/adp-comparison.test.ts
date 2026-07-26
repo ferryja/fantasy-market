@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import type { LatestAdpRow } from "./supabase";
-import { buildAdpComparison, getGapColor } from "./adp-comparison";
+import {
+  buildAdpComparison,
+  getGapColor,
+  resolveGapSort,
+  sortAdpComparison,
+} from "./adp-comparison";
 
 function row(playerId: string, adp: number): LatestAdpRow {
   return {
@@ -47,6 +52,40 @@ describe("buildAdpComparison", () => {
       { playerId: "base", baseAdp: 10, comparisonAdp: 12 },
       { playerId: "comparison-only", baseAdp: null, comparisonAdp: 20 },
     ]);
+  });
+});
+
+describe("resolveGapSort", () => {
+  it("accepts value and fade modes and rejects unsupported query values", () => {
+    expect(resolveGapSort("value")).toBe("value");
+    expect(resolveGapSort(["fade", "value"])).toBe("fade");
+    expect(resolveGapSort("other")).toBeNull();
+    expect(resolveGapSort(undefined)).toBeNull();
+  });
+});
+
+describe("sortAdpComparison", () => {
+  const comparison = buildAdpComparison(
+    [row("small-value", 20), row("fade", 40), row("missing", 60), row("big-value", 10)],
+    [row("small-value", 25), row("fade", 30), row("big-value", 30)],
+  );
+
+  it("sorts biggest positive values first and keeps missing gaps last", () => {
+    expect(
+      sortAdpComparison(comparison, "value").map((item) => item.playerId),
+    ).toEqual(["big-value", "small-value", "fade", "missing"]);
+  });
+
+  it("sorts biggest negative fades first and keeps missing gaps last", () => {
+    expect(
+      sortAdpComparison(comparison, "fade").map((item) => item.playerId),
+    ).toEqual(["fade", "small-value", "big-value", "missing"]);
+  });
+
+  it("preserves base order when no gap sort is selected", () => {
+    expect(
+      sortAdpComparison(comparison, null).map((item) => item.playerId),
+    ).toEqual(["small-value", "fade", "missing", "big-value"]);
   });
 });
 
