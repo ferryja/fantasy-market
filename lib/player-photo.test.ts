@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import {
@@ -28,5 +31,20 @@ describe("getSleeperPlayerPhotoUrl", () => {
 describe("getPlayerInitials", () => {
   it("uses the first and last name initials for the photo fallback", () => {
     expect(getPlayerInitials("Ja'Marr Chase")).toBe("JC");
+  });
+});
+
+describe("PlayerPhoto", () => {
+  it("renders a larger avatar through the Next.js image optimizer", () => {
+    const component = readFileSync(
+      resolve(process.cwd(), "app/components/player-photo.tsx"),
+      "utf8",
+    );
+
+    expect(component).toContain('"h-14 w-14');
+    expect(component).toContain("height={56}");
+    expect(component).toContain('sizes="56px"');
+    expect(component).toContain("width={56}");
+    expect(component).not.toContain("unoptimized");
   });
 });
