@@ -4,6 +4,7 @@ import {
   getComparisonViews,
   isScoringFormatAvailable,
   resolveComparisonView,
+  resolveConsensusViews,
   resolveAdpView,
 } from "./adp-view";
 
@@ -64,6 +65,26 @@ describe("resolveAdpView", () => {
     expect(resolveAdpView("sleeper", "standard").scoringFormat).toBe(
       "half_ppr",
     );
+  });
+});
+
+describe("consensus views", () => {
+  it("resolves unique valid selected sources in the canonical display order", () => {
+    expect(
+      resolveConsensusViews([
+        "underdog-half-ppr",
+        "not-a-source",
+        "sleeper-half-ppr",
+        "underdog-half-ppr",
+      ]).map((view) => view.sourceSlug),
+    ).toEqual(["sleeper-half-ppr", "underdog-half-ppr"]);
+  });
+
+  it("accepts a single query value and no selection", () => {
+    expect(resolveConsensusViews("espn-fsp").map((view) => view.sourceSlug)).toEqual([
+      "espn-fsp",
+    ]);
+    expect(resolveConsensusViews(undefined)).toEqual([]);
   });
 });
 

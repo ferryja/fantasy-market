@@ -57,6 +57,23 @@ const ADP_VIEWS: AdpView[] = [
   UNDERDOG_HALF_PPR_VIEW,
 ];
 
+export function getAdpViews(): AdpView[] {
+  return ADP_VIEWS;
+}
+
+export function resolveConsensusViews(
+  sourceSlugs: string | string[] | undefined,
+): AdpView[] {
+  const selectedSlugs = new Set(
+    sourceSlugs === undefined
+      ? []
+      : Array.isArray(sourceSlugs)
+        ? sourceSlugs
+        : [sourceSlugs],
+  );
+  return ADP_VIEWS.filter((view) => selectedSlugs.has(view.sourceSlug));
+}
+
 export function getComparisonViews(baseView: AdpView): AdpView[] {
   return ADP_VIEWS.filter((view) => view.sourceSlug !== baseView.sourceSlug);
 }
