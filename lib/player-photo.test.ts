@@ -35,16 +35,16 @@ describe("getPlayerInitials", () => {
 });
 
 describe("PlayerPhoto", () => {
-  it("renders a larger avatar through the Next.js image optimizer", () => {
+  it("renders the compact avatar through the Next.js image optimizer", () => {
     const component = readFileSync(
       resolve(process.cwd(), "app/components/player-photo.tsx"),
       "utf8",
     );
 
-    expect(component).toContain('"h-14 w-14');
-    expect(component).toContain("height={56}");
-    expect(component).toContain('sizes="56px"');
-    expect(component).toContain("width={56}");
+    expect(component).toContain('"h-11 w-11');
+    expect(component).toContain("height={44}");
+    expect(component).toContain('sizes="44px"');
+    expect(component).toContain("width={44}");
     expect(component).not.toContain("unoptimized");
   });
 });
