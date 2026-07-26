@@ -213,6 +213,7 @@ export default async function Home({ searchParams }: HomeProps) {
                                   aria-expanded={isSelected}
                                   className="group inline-flex items-center gap-2 hover:text-indigo-700"
                                   href={playerHref}
+                                  scroll={false}
                                   title="Lower ADP is better; open this player's trend"
                                 >
                                   <span className="group-hover:underline">{row.fullName}</span>

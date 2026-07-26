@@ -26,6 +26,7 @@ describe("ADP page source selection", () => {
     expect(page).toContain("getPlayerAdpHistory(client");
     expect(page).toContain("<AdpTrendChart");
     expect(page).toContain("View trend");
+    expect(page).toContain("scroll={false}");
     expect(page).toContain("Lower ADP is better");
     expect(page).toContain("Source: {view.attribution}");
     expect(page).not.toContain("Source: Sleeper {view.label}");
