@@ -4,7 +4,7 @@ async function waitForTarget() {
   for (let i = 0; i < 30; i++) {
     try {
       const targets = await fetch('http://127.0.0.1:9224/json/list').then((r) => r.json());
-      const page = targets.find((target) => target.type === 'page');
+      const page = targets.find((target) => target.type === 'page' && target.url.includes('127.0.0.1:4173'));
       if (page) return page;
     } catch {}
     await sleep(200);
@@ -62,13 +62,17 @@ for (const variant of variants) {
       title: document.title,
       logoLoaded: document.querySelector('.logo').complete && document.querySelector('.logo').naturalWidth > 0,
       cssLoaded: getComputedStyle(document.body).backgroundColor !== 'rgba(0, 0, 0, 0)',
+      navReady: document.body.dataset.variant !== 'split' || (
+        document.querySelector('.product-nav-link')?.textContent.trim() === 'ADP' &&
+        document.querySelector('.product-nav-link')?.getAttribute('aria-current') === 'page'
+      ),
       trendOpened,
       applyConfirmed,
       fadeSorted: firstGap === -10.9,
       jsErrors: window.__mockupErrors || []
     };
   })()`);
-  const passed = checks.logoLoaded && checks.cssLoaded && checks.trendOpened && checks.applyConfirmed && checks.fadeSorted;
+  const passed = checks.logoLoaded && checks.cssLoaded && checks.navReady && checks.trendOpened && checks.applyConfirmed && checks.fadeSorted;
   console.log(JSON.stringify({ variant, passed, ...checks }));
   if (!passed) process.exitCode = 1;
 }
