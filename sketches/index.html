@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fantasy IQ — Broadcast Command Center Mockups</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root { color-scheme: dark; --bg:#03070d; --panel:#08131e; --line:#203448; --blue:#0797ff; --text:#f4f8fc; --muted:#91a1b2; }
+    body { margin:0; min-width:320px; background:var(--bg); color:var(--text); font:14px/1.55 system-ui, sans-serif; }
+    main { width:min(1440px, 100%); margin:auto; padding:40px 24px 64px; }
+    .kicker { color:#55b7ff; font:700 11px ui-monospace, monospace; letter-spacing:.18em; text-transform:uppercase; }
+    h1 { margin:7px 0 8px; font-size:clamp(32px, 5vw, 58px); line-height:1; text-transform:uppercase; }
+    .intro { max-width:780px; color:var(--muted); }
+    .grid { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:16px; margin-top:30px; }
+    article { border:1px solid var(--line); background:var(--panel); }
+    img { display:block; width:100%; aspect-ratio:16/10; object-fit:cover; object-position:top; border-bottom:1px solid var(--line); }
+    .body { padding:18px; }
+    h2 { margin:0; font-size:21px; }
+    p { margin:8px 0 0; color:var(--muted); }
+    a { display:inline-block; margin-top:16px; padding:10px 14px; border:1px solid var(--blue); background:#07518d; color:white; font-weight:800; text-decoration:none; text-transform:uppercase; }
+    a:hover, a:focus-visible { background:var(--blue); }
+    table { width:100%; margin-top:28px; border-collapse:collapse; background:var(--panel); }
+    th, td { padding:12px; border:1px solid var(--line); text-align:left; }
+    th { color:#55b7ff; font:700 10px ui-monospace, monospace; letter-spacing:.1em; text-transform:uppercase; }
+    td { color:var(--muted); }
+    @media (max-width:900px) { .grid { grid-template-columns:1fr; } article { display:grid; grid-template-columns:minmax(220px, 40%) 1fr; } img { height:100%; aspect-ratio:auto; border-bottom:0; border-right:1px solid var(--line); } }
+    @media (max-width:580px) { main { padding:25px 14px 40px; } article { display:block; } img { aspect-ratio:16/10; border-right:0; border-bottom:1px solid var(--line); } .comparison { overflow:auto; } table { min-width:620px; } }
+  </style>
+</head>
+<body>
+<main>
+  <div class="kicker">Fantasy IQ / Design Review</div>
+  <h1>Broadcast Command Center</h1>
+  <p class="intro">Three disposable treatments of the same ADP comparison screen. These are mockups only—no production restyling has been applied. Open each one and try its controls, sorting, and trend rows.</p>
+  <section class="grid" aria-label="Mockup directions">
+    <article><img src="review/001-signal-board-desktop.png" alt="Signal Board desktop preview"><div class="body"><h2>Signal Board</h2><p>Wide horizontal command strip and maximum table width. The recommended starting point.</p><a href="001-signal-board/index.html">Open mockup</a></div></article>
+    <article><img src="review/002-sideline-split-desktop.png" alt="Sideline Split desktop preview"><div class="body"><h2>Sideline Split</h2><p>Persistent scouting-terminal rail for frequent feed and market changes.</p><a href="002-sideline-split/index.html">Open mockup</a></div></article>
+    <article><img src="review/003-ticker-deck-desktop.png" alt="Ticker Deck desktop preview"><div class="body"><h2>Ticker Deck</h2><p>The densest and most overtly broadcast-like treatment.</p><a href="003-ticker-deck/index.html">Open mockup</a></div></article>
+  </section>
+  <div class="comparison">
+    <table>
+      <thead><tr><th>Direction</th><th>Density</th><th>Control persistence</th><th>Table width</th><th>Character</th></tr></thead>
+      <tbody>
+        <tr><td>Signal Board</td><td>Medium</td><td>High, above board</td><td>Best</td><td>Balanced command center</td></tr>
+        <tr><td>Sideline Split</td><td>High</td><td>Best, left rail</td><td>Narrowest</td><td>Scouting terminal</td></tr>
+        <tr><td>Ticker Deck</td><td>Highest</td><td>High, compressed</td><td>Very good</td><td>Live sports broadcast</td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+</body>
+</html>
