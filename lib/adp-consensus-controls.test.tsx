@@ -22,7 +22,8 @@ describe("AdpConsensusControls", () => {
       />,
     );
 
-    expect(markup).toContain("Average ADP sources");
+    expect(markup).toContain("Consensus feeds");
+    expect(markup).toContain("2 selected");
     expect(markup).toContain("Sleeper Half-PPR");
     expect(markup).toContain("Sleeper PPR");
     expect(markup).toContain("ESPN (via Fantasy Six Pack)");
@@ -35,6 +36,6 @@ describe("AdpConsensusControls", () => {
       'name="compare" value="underdog-half-ppr"',
     );
     expect(markup).toContain('name="averageSort" value="adp"');
-    expect(markup).toContain("Apply sources");
+    expect(markup).toContain("Apply feeds");
   });
 });

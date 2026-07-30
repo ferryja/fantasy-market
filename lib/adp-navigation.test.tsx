@@ -11,7 +11,10 @@ describe("AdpNavigation", () => {
     );
 
     expect(markup).toContain('aria-label="ADP provider"');
+    expect(markup).toContain("Base market");
     expect(markup).toContain('aria-label="Scoring format"');
+    expect(markup).toContain(">Scoring<");
+    expect(markup).toContain("Compare market");
     expect(markup).toContain('href="/?provider=sleeper&amp;format=ppr"');
     expect(markup).toContain('href="/?provider=espn&amp;format=ppr"');
     expect(markup).toContain('aria-current="page"');

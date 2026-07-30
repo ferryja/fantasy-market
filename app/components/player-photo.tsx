@@ -15,8 +15,7 @@ interface PlayerPhotoProps {
 
 export function PlayerPhoto({ playerId, playerName }: PlayerPhotoProps) {
   const [hasError, setHasError] = useState(playerId === null);
-  const className =
-    "h-11 w-11 shrink-0 rounded-full bg-slate-100 ring-1 ring-slate-200";
+  const className = "h-11 w-11 player-photo shrink-0";
 
   if (hasError || !playerId) {
     return (

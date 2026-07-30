@@ -7,6 +7,7 @@ import { AdpNavigation } from "@/app/components/adp-navigation";
 import { AdpSortControls } from "@/app/components/adp-sort-controls";
 import { AdpTrendChart } from "@/app/components/adp-trend-chart";
 import { PlayerPhoto } from "@/app/components/player-photo";
+import { SiteHeader } from "@/app/components/site-header";
 import {
   buildAdpComparison,
   getGapColor,
@@ -31,10 +32,10 @@ import {
 } from "@/lib/supabase";
 
 const positionStyles: Record<string, string> = {
-  QB: "bg-rose-50 text-rose-700 ring-rose-600/20",
-  RB: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
-  WR: "bg-sky-50 text-sky-700 ring-sky-600/20",
-  TE: "bg-amber-50 text-amber-700 ring-amber-600/20",
+  QB: "position-badge position-qb",
+  RB: "position-badge position-rb",
+  WR: "position-badge position-wr",
+  TE: "position-badge position-te",
 };
 
 function requireSeason() {
@@ -139,130 +140,137 @@ export default async function Home({ searchParams }: HomeProps) {
     : null;
 
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-950">
-      <div className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        <header className="mb-8 border-b border-slate-200 pb-7">
-          <p className="mb-2 text-sm font-semibold tracking-widest text-indigo-600 uppercase">
-            Fantasy Market
-          </p>
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <main className="app-shell">
+      <SiteHeader season={season} />
+
+      <section className="page-intro" id="adp-board">
+        <div className="page-kicker">ADP Market / {season} Draft Market</div>
+        <div className="title-row">
+          <div>
+            <h1>ADP Intelligence Board</h1>
+            <p className="page-deck">
+              Platform A is {view.providerLabel} {view.label}
+              {comparisonView ? (
+                <>
+                  ; comparing against Platform B, {comparisonView.providerLabel}{" "}
+                  {comparisonView.label}. Positive gaps are values available later on B.
+                </>
+              ) : (
+                ". Pick a comparison market to reveal values and fades."
+              )}
+            </p>
+          </div>
+          <div className="snapshot" aria-label="Current market snapshot">
             <div>
-              <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-                {season} Fantasy Football ADP
-              </h1>
-              <p className="mt-2 text-slate-600">
-                Platform A is {view.providerLabel} {view.label}
-                {comparisonView ? (
-                  <>
-                    ; comparing against Platform B, {comparisonView.providerLabel}{" "}
-                    {comparisonView.label}. Positive gaps are values available later on B.
-                  </>
-                ) : (
-                  ". Pick a comparison platform to reveal values and fades."
-                )}
-              </p>
+              <span>Players tracked</span>
+              <strong>{rows.length}</strong>
             </div>
-            <div className="flex gap-3 text-sm">
-              <div className="rounded-lg border border-slate-200 bg-white px-4 py-2 shadow-sm">
-                <span className="block text-xs text-slate-500 uppercase">Players</span>
-                <strong className="text-lg tabular-nums">{rows.length}</strong>
-              </div>
-              <div className="rounded-lg border border-slate-200 bg-white px-4 py-2 shadow-sm">
-                <span className="block text-xs text-slate-500 uppercase">Updated UTC</span>
-                <strong className="text-sm">{updatedAt ?? "No snapshot"}</strong>
-              </div>
+            <div>
+              <span>Updated UTC</span>
+              <strong>{updatedAt ?? "No snapshot"}</strong>
             </div>
           </div>
-        </header>
+        </div>
+      </section>
 
-        <AdpNavigation
-          averageSort={averageSort}
-          comparisonSourceSlug={comparisonView?.sourceSlug}
-          gapSort={gapSort}
-          selectedViews={selectedAverageViews}
-          view={view}
-        />
-        <AdpConsensusControls
-          averageSort={averageSort}
-          comparisonView={comparisonView}
-          gapSort={gapSort}
-          selectedViews={selectedAverageViews}
-          view={view}
-        />
+      <div className="market-layout">
+        <aside aria-label="Market controls" className="market-sidebar">
+          <AdpNavigation
+            averageSort={averageSort}
+            comparisonSourceSlug={comparisonView?.sourceSlug}
+            gapSort={gapSort}
+            selectedViews={selectedAverageViews}
+            view={view}
+          />
+          <AdpConsensusControls
+            averageSort={averageSort}
+            comparisonView={comparisonView}
+            gapSort={gapSort}
+            selectedViews={selectedAverageViews}
+            view={view}
+          />
+        </aside>
+
+        <section className="data-stage">
 
         {baseRows.length === 0 ? (
-          <section className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
-            <h2 className="text-lg font-semibold">No ADP snapshot imported yet</h2>
-            <p className="mt-2 text-sm text-slate-600">
-              Run <code className="rounded bg-slate-100 px-1.5 py-0.5">{importCommand}</code>{" "}
+          <section className="empty-state">
+            <h2>No ADP snapshot imported yet</h2>
+            <p>
+              Run <code>{importCommand}</code>{" "}
               to load the latest {view.providerLabel} data.
             </p>
           </section>
         ) : (
-          <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-            {comparisonView || selectedAverageViews.length > 0 ? (
-              <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between">
-                <div className="space-y-1">
+          <section className="intelligence-board">
+            <header className="board-head">
+              <div>
+                <h2>
+                  {comparisonView
+                    ? `${view.providerLabel} vs. ${comparisonView.providerLabel}`
+                    : `${view.providerLabel} ${view.label}`}
+                </h2>
+                <div className="board-notes">
                   {comparisonView ? (
                     <p>
-                      <strong className="text-slate-900">Gap = B − A.</strong> Positive is
-                      value (green); negative is fade (red). Color intensity scales smoothly
-                      to the largest absolute gap in this comparison.
+                      <strong>Gap = B − A.</strong> Positive is value; negative is fade.
+                      Color intensity scales to the largest absolute gap.
                     </p>
-                  ) : null}
+                  ) : (
+                    <p>Choose a comparison market from the scouting rail to reveal gaps.</p>
+                  )}
                   {averageViews.length >= 2 ? (
                     <p>
-                      <strong className="text-slate-900">Selected-source average.</strong>{" "}
-                      Missing source ADPs are skipped so players stay visible; coverage shows
-                      how many selected sources contributed.
+                      <strong>Selected-source average.</strong> Missing ADPs are skipped;
+                      coverage shows contributing feeds.
                     </p>
                   ) : selectedAverageViews.length === 1 ? (
-                    <p className="font-medium text-amber-700">
+                    <p className="board-warning">
                       Select at least one more source to calculate an average.
                     </p>
                   ) : null}
                 </div>
-                {comparisonView || averageViews.length >= 2 ? (
-                  <AdpSortControls
-                    averageSort={averageSort}
-                    comparisonView={comparisonView}
-                    gapSort={gapSort}
-                    selectedViews={selectedAverageViews}
-                    view={view}
-                  />
-                ) : null}
               </div>
-            ) : null}
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left">
+              {comparisonView || averageViews.length >= 2 ? (
+                <AdpSortControls
+                  averageSort={averageSort}
+                  comparisonView={comparisonView}
+                  gapSort={gapSort}
+                  selectedViews={selectedAverageViews}
+                  view={view}
+                />
+              ) : null}
+            </header>
+            <div className="table-shell">
+              <table className="market-table">
                 <caption className="sr-only">
                   {season} {view.providerLabel} {view.label} average draft position rankings
                 </caption>
-                <thead className="bg-slate-100 text-xs font-semibold tracking-wide text-slate-600 uppercase">
+                <thead>
                   <tr>
-                    <th className="px-4 py-3 text-right" scope="col">Rank</th>
-                    <th className="px-4 py-3" scope="col">Player</th>
-                    <th className="px-4 py-3" scope="col">Pos</th>
-                    <th className="px-4 py-3" scope="col">Team</th>
-                    <th className="px-4 py-3 text-right" scope="col">
+                    <th className="numeric" scope="col">Rank</th>
+                    <th scope="col">Player</th>
+                    <th scope="col">Pos</th>
+                    <th scope="col">Team</th>
+                    <th className="numeric" scope="col">
                       {view.providerLabel} {view.label} ADP
                     </th>
                     {comparisonView ? (
                       <>
-                        <th className="px-4 py-3 text-right" scope="col">
+                        <th className="numeric" scope="col">
                           {comparisonView.providerLabel} {comparisonView.label} ADP
                         </th>
-                        <th className="px-4 py-3 text-right" scope="col">Value / Fade (B − A)</th>
+                        <th className="numeric" scope="col">Value / Fade (B − A)</th>
                       </>
                     ) : null}
                     {averageViews.length >= 2 ? (
-                      <th className="px-4 py-3 text-right" scope="col">
+                      <th className="numeric" scope="col">
                         Selected average ADP
                       </th>
                     ) : null}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody>
                   {rows.map((row, index) => {
                     const isSelected = selectedPlayer?.playerId === row.playerId;
                     const playerHref = isSelected
@@ -270,56 +278,56 @@ export default async function Home({ searchParams }: HomeProps) {
                       : `${basePageHref}&player=${encodeURIComponent(row.playerId)}`;
                     return (
                       <Fragment key={row.playerId}>
-                        <tr className="transition-colors hover:bg-slate-50">
-                          <td className="px-4 py-3 text-right text-sm tabular-nums text-slate-500">
+                        <tr className="player-row">
+                          <td className="rank-cell numeric">
                             {row.baseAdp === null ? "—" : index + 1}
                           </td>
-                          <th className="whitespace-nowrap px-4 py-3 font-semibold" scope="row">
-                            <div className="flex items-center gap-3">
+                          <th className="player-column" scope="row">
+                            <div className="player-cell">
                               <PlayerPhoto
                                 playerId={row.sleeperPlayerId}
                                 playerName={row.fullName}
                               />
                               {row.baseAdp === null ? (
-                                <span>{row.fullName}</span>
+                                <span className="player-name">{row.fullName}</span>
                               ) : (
                                 <Link
                                   aria-expanded={isSelected}
-                                  className="group inline-flex items-center gap-2 hover:text-indigo-700"
+                                  className="player-link"
                                   href={playerHref}
                                   scroll={false}
                                   title="Lower ADP is better; open this player's trend"
                                 >
-                                  <span className="group-hover:underline">{row.fullName}</span>
-                                  <span className="rounded bg-indigo-50 px-2 py-1 text-[11px] font-bold text-indigo-700 uppercase">
+                                  <span className="player-name">{row.fullName}</span>
+                                  <span className="trend-link">
                                     {isSelected ? "Hide trend" : "View trend"}
                                   </span>
                                 </Link>
                               )}
                             </div>
                           </th>
-                          <td className="px-4 py-3">
+                          <td>
                             <span
-                              className={`inline-flex rounded-md px-2 py-1 text-xs font-semibold ring-1 ring-inset ${positionStyles[row.position] ?? "bg-slate-50 text-slate-700 ring-slate-600/20"}`}
+                              className={positionStyles[row.position] ?? "position-badge"}
                             >
                               {row.position}
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-sm text-slate-600">{row.team ?? "FA"}</td>
-                          <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums">
+                          <td className="team-cell">{row.team ?? "FA"}</td>
+                          <td className="metric-cell numeric">
                             {row.baseAdp?.toFixed(1) ?? "—"}
                           </td>
                           {comparisonView ? (
                             <>
-                              <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums">
+                              <td className="metric-cell numeric">
                                 {row.comparisonAdp?.toFixed(1) ?? "—"}
                               </td>
-                              <td className="px-4 py-3 text-right">
+                              <td className="numeric">
                                 {row.gap === null ? (
-                                  <span className="text-slate-400">—</span>
+                                  <span className="unavailable">—</span>
                                 ) : (
                                   <span
-                                    className="inline-flex min-w-20 justify-center rounded-md px-2.5 py-1 font-mono text-sm font-bold tabular-nums"
+                                    className="gap-badge"
                                     style={getGapColor(row.gap, maximumGap)}
                                     title={`${row.gap > 0 ? "Value" : row.gap < 0 ? "Fade" : "Neutral"}: Platform B minus Platform A`}
                                   >
@@ -331,22 +339,22 @@ export default async function Home({ searchParams }: HomeProps) {
                           ) : null}
                           {averageViews.length >= 2 ? (
                             <td
-                              className="px-4 py-3 text-right"
+                              className="average-cell numeric"
                               title={`${row.averageSourceCount} of ${averageViews.length} selected sources have an ADP`}
                             >
-                              <span className="block font-mono font-semibold tabular-nums">
+                              <span className="metric-value">
                                 {row.averageAdp?.toFixed(1) ?? "—"}
                               </span>
-                              <span className="text-xs text-slate-500">
+                              <span className="coverage">
                                 {row.averageSourceCount}/{averageViews.length} sources
                               </span>
                             </td>
                           ) : null}
                         </tr>
                         {isSelected ? (
-                          <tr className="bg-indigo-50/50">
+                          <tr className="trend-row">
                             <td
-                              className="p-4"
+                              className="trend-cell"
                               colSpan={
                                 5 +
                                 (comparisonView ? 2 : 0) +
@@ -370,11 +378,12 @@ export default async function Home({ searchParams }: HomeProps) {
           </section>
         )}
 
-        <footer className="mt-5 text-xs text-slate-500">
+        <footer className="source-footer">
           Source: {view.attribution}
           {comparisonView ? ` · Compared with ${comparisonView.attribution}` : ""} · Snapshot
           data is stored in Supabase.
         </footer>
+        </section>
       </div>
     </main>
   );

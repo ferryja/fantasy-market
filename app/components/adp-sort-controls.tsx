@@ -3,11 +3,9 @@ import Link from "next/link";
 import type { GapSort } from "../../lib/adp-comparison";
 import type { AdpView } from "../../lib/adp-view";
 
-const controlClass =
-  "rounded-md px-3 py-1.5 text-xs font-bold transition-colors";
-const selectedClass = "bg-indigo-600 text-white";
-const availableClass =
-  "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100 hover:text-slate-950";
+const controlClass = "sort-control";
+const selectedClass = "active";
+const availableClass = "";
 
 export function AdpSortControls({
   view,
@@ -65,10 +63,8 @@ export function AdpSortControls({
   }
 
   return (
-    <nav aria-label="Sort ADP table" className="flex flex-wrap items-center gap-2">
-      <span className="text-xs font-bold tracking-wide text-slate-500 uppercase">
-        Sort
-      </span>
+    <nav aria-label="Sort ADP table" className="sort-controls">
+      <span className="sort-label">Sort</span>
       {options.map((option) => (
         <Link
           aria-current={option.isSelected ? "page" : undefined}
