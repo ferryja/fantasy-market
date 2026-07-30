@@ -143,6 +143,7 @@ body[data-variant='signal'] .footer { margin-top:13px; }
 
 /* 002 — Sideline Split: scouting-terminal rail, maximum persistence. */
 body[data-variant='split'] .mast-inner { padding:16px 22px; }
+body[data-variant='split'] .mast::after { display:none; }
 body[data-variant='split'] .wordmark strong { font-size:27px; }
 body[data-variant='split'] .workspace { padding:0; }
 body[data-variant='split'] .intro { padding:25px 28px 19px; border-bottom:1px solid var(--line); background:#07111a; }
