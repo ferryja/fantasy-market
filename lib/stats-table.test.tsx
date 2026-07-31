@@ -90,6 +90,8 @@ describe("PlayerGameLog", () => {
     expect(markup).toContain("RZ tgt");
     expect(markup).toContain("Pass yds");
     expect(markup).toContain("YPRR");
+    expect(markup).toContain("stat-grade");
+    expect(markup).toContain("strong usage");
     expect(markup).toContain("—");
   });
 });

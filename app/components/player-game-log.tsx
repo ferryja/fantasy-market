@@ -1,4 +1,5 @@
-import type { PlayerGameStat } from "@/lib/player-stats";
+import { getSeasonStatColor, getSeasonStatLabel } from "../../lib/season-stat-color";
+import type { PlayerGameStat, StatsSortKey } from "@/lib/player-stats";
 
 function number(value: number | null, digits = 0) {
   return value === null ? "—" : value.toFixed(digits);
@@ -6,6 +7,19 @@ function number(value: number | null, digits = 0) {
 
 function percent(value: number | null) {
   return value === null ? "—" : `${(value * 100).toFixed(1)}%`;
+}
+
+function graded(game: PlayerGameStat, key: StatsSortKey, display: string | number) {
+  const label = getSeasonStatLabel(game, key);
+  return (
+    <span
+      className={label === "not graded" ? "stat-value" : "stat-grade"}
+      style={getSeasonStatColor(game, key)}
+      title={label === "not graded" ? undefined : `${label}; position-aware weekly rate`}
+    >
+      {display}
+    </span>
+  );
 }
 
 export function PlayerGameLog({
@@ -58,12 +72,12 @@ export function PlayerGameLog({
                   <th scope="row">Week {game.week}</th>
                   <td>{game.opponent}</td>
                   <td>{`${game.position}${game.positionWeekRank}`}</td>
-                  <td>{percent(game.offenseSnapPct)}</td>
-                  <td>{percent(game.carryShare)}</td>
+                  <td>{graded(game, "offenseSnapPct", percent(game.offenseSnapPct))}</td>
+                  <td>{graded(game, "carryShare", percent(game.carryShare))}</td>
                   <td>{game.carries}</td>
                   <td>{game.rushingYards}</td>
-                  <td>{number(game.yardsPerCarry, 1)}</td>
-                  <td>{game.targets}</td>
+                  <td>{graded(game, "yardsPerCarry", number(game.yardsPerCarry, 1))}</td>
+                  <td>{graded(game, "targets", game.targets)}</td>
                   <td>{game.receptions}</td>
                   <td>{game.receivingYards}</td>
                   <td>{game.redZoneCarries}</td>
@@ -72,7 +86,7 @@ export function PlayerGameLog({
                   <td>{game.passingTds}</td>
                   <td>{game.rushingTds}</td>
                   <td>{game.receivingTds}</td>
-                  <td>{game.fantasyPointsPpr.toFixed(1)}</td>
+                  <td>{graded(game, "fantasyPointsPpr", game.fantasyPointsPpr.toFixed(1))}</td>
                   <td>{number(game.yardsPerRouteRun, 2)}</td>
                 </tr>
               ))}
