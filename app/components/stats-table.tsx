@@ -1,0 +1,125 @@
+import Link from "next/link";
+
+import type {
+  PlayerSeasonStat,
+  StatsSortDirection,
+  StatsSortKey,
+} from "@/lib/player-stats";
+
+interface SortColumn {
+  key: StatsSortKey;
+  label: string;
+}
+
+const sortColumns: SortColumn[] = [
+  { key: "games", label: "G" },
+  { key: "offenseSnapPct", label: "Snap %" },
+  { key: "carryShare", label: "Carry share" },
+  { key: "carries", label: "Car" },
+  { key: "rushingYards", label: "Rush yds" },
+  { key: "yardsPerCarry", label: "YPC" },
+  { key: "targets", label: "Tgt" },
+  { key: "receptions", label: "Rec" },
+  { key: "receivingYards", label: "Rec yds" },
+  { key: "redZoneCarries", label: "RZ car" },
+  { key: "redZoneTargets", label: "RZ tgt" },
+  { key: "passingYards", label: "Pass yds" },
+  { key: "passingTds", label: "Pass TD" },
+  { key: "rushingTds", label: "Rush TD" },
+  { key: "receivingTds", label: "Rec TD" },
+  { key: "fantasyPointsPpr", label: "PPR" },
+];
+
+function sortDirection(
+  column: StatsSortKey,
+  current: StatsSortKey,
+  direction: StatsSortDirection,
+): StatsSortDirection {
+  return current === column && direction === "desc" ? "asc" : "desc";
+}
+
+function value(row: PlayerSeasonStat, key: StatsSortKey): string {
+  const result = row[key];
+  if (result === null) return "—";
+  if (key === "offenseSnapPct" || key === "carryShare") {
+    return `${(Number(result) * 100).toFixed(1)}%`;
+  }
+  if (
+    key === "fantasyPointsPpr" ||
+    key === "yardsPerCarry"
+  ) {
+    return Number(result).toFixed(1);
+  }
+  return String(result);
+}
+
+export function StatsTable({
+  rows,
+  sort,
+  direction,
+}: {
+  rows: PlayerSeasonStat[];
+  sort: StatsSortKey;
+  direction: StatsSortDirection;
+}) {
+  return (
+    <div className="table-scroll stats-table-scroll">
+      <table className="stats-table season-stats-table">
+        <thead>
+          <tr>
+            <th scope="col">Player</th>
+            <th scope="col">Pos</th>
+            <th scope="col">Team</th>
+            {sortColumns.map((column) => {
+              const nextDirection = sortDirection(column.key, sort, direction);
+              const active = column.key === sort;
+              return (
+                <th aria-sort={active ? (direction === "asc" ? "ascending" : "descending") : undefined} key={column.key} scope="col">
+                  <Link
+                    className={`stats-sort-link${active ? " active" : ""}`}
+                    href={`/stats?sort=${column.key}&dir=${nextDirection}`}
+                    scroll={false}
+                  >
+                    {column.label}
+                    {active ? <span aria-hidden="true">{direction === "asc" ? " ↑" : " ↓"}</span> : null}
+                  </Link>
+                </th>
+              );
+            })}
+            <th scope="col" title="Routes run are unavailable from the selected nflverse sources">
+              YPRR
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.playerId}>
+              <th scope="row">
+                <span className="stats-player-name">{row.fullName}</span>
+                <Link
+                  className="trend-link"
+                  href={`/stats?sort=${sort}&dir=${direction}&player=${encodeURIComponent(row.playerId)}`}
+                  scroll={false}
+                >
+                  View Game Log
+                </Link>
+              </th>
+              <td>
+                <span className={`position-badge position-${row.position.toLowerCase()}`}>
+                  {row.position}{row.positionSeasonRank}
+                </span>
+              </td>
+              <td className="team-cell">{row.recentTeam ?? "FA"}</td>
+              {sortColumns.map((column) => (
+                <td className="numeric" key={column.key}>
+                  {value(row, column.key)}
+                </td>
+              ))}
+              <td className="numeric">—</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

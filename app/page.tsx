@@ -6,6 +6,7 @@ import { AdpConsensusControls } from "@/app/components/adp-consensus-controls";
 import { AdpNavigation } from "@/app/components/adp-navigation";
 import { AdpSortControls } from "@/app/components/adp-sort-controls";
 import { AdpTrendChart } from "@/app/components/adp-trend-chart";
+import { PlayerGameLog } from "@/app/components/player-game-log";
 import { PlayerPhoto } from "@/app/components/player-photo";
 import { SiteHeader } from "@/app/components/site-header";
 import {
@@ -29,6 +30,7 @@ import {
   createSupabaseServerClient,
   getLatestAdpSnapshot,
   getPlayerAdpHistory,
+  getPlayerGameLog,
 } from "@/lib/supabase";
 
 const positionStyles: Record<string, string> = {
@@ -52,6 +54,7 @@ interface HomeProps {
     format?: string | string[];
     compare?: string | string[];
     player?: string | string[];
+    gameLog?: string | string[];
     gapSort?: string | string[];
     average?: string | string[];
     averageSort?: string | string[];
@@ -117,6 +120,18 @@ export default async function Home({ searchParams }: HomeProps) {
         playerId: selectedPlayer.playerId,
         season,
         sourceSlug: view.sourceSlug,
+      })
+    : [];
+  const requestedGameLogPlayerId = Array.isArray(params.gameLog)
+    ? params.gameLog[0]
+    : params.gameLog;
+  const selectedGameLogPlayer = baseRows.find(
+    (row) => row.playerId === requestedGameLogPlayerId,
+  );
+  const gameLog = selectedGameLogPlayer
+    ? await getPlayerGameLog(client, {
+        playerId: selectedGameLogPlayer.playerId,
+        season: 2025,
       })
     : [];
   const comparisonQuery = comparisonView
@@ -273,9 +288,20 @@ export default async function Home({ searchParams }: HomeProps) {
                 <tbody>
                   {rows.map((row, index) => {
                     const isSelected = selectedPlayer?.playerId === row.playerId;
+                    const isGameLogSelected =
+                      selectedGameLogPlayer?.playerId === row.playerId;
+                    const selectedGameLogQuery = selectedGameLogPlayer
+                      ? `&gameLog=${encodeURIComponent(selectedGameLogPlayer.playerId)}`
+                      : "";
+                    const selectedTrendQuery = selectedPlayer
+                      ? `&player=${encodeURIComponent(selectedPlayer.playerId)}`
+                      : "";
                     const playerHref = isSelected
-                      ? basePageHref
-                      : `${basePageHref}&player=${encodeURIComponent(row.playerId)}`;
+                      ? `${basePageHref}${selectedGameLogQuery}`
+                      : `${basePageHref}${selectedGameLogQuery}&player=${encodeURIComponent(row.playerId)}`;
+                    const gameLogHref = isGameLogSelected
+                      ? `${basePageHref}${selectedTrendQuery}`
+                      : `${basePageHref}${selectedTrendQuery}&gameLog=${encodeURIComponent(row.playerId)}`;
                     return (
                       <Fragment key={row.playerId}>
                         <tr className="player-row">
@@ -288,22 +314,33 @@ export default async function Home({ searchParams }: HomeProps) {
                                 playerId={row.sleeperPlayerId}
                                 playerName={row.fullName}
                               />
-                              {row.baseAdp === null ? (
-                                <span className="player-name">{row.fullName}</span>
-                              ) : (
-                                <Link
-                                  aria-expanded={isSelected}
-                                  className="player-link"
-                                  href={playerHref}
-                                  scroll={false}
-                                  title="Lower ADP is better; open this player's trend"
-                                >
+                              <div className="player-actions">
+                                {row.baseAdp === null ? (
                                   <span className="player-name">{row.fullName}</span>
-                                  <span className="trend-link">
-                                    {isSelected ? "Hide trend" : "View trend"}
-                                  </span>
+                                ) : (
+                                  <Link
+                                    aria-expanded={isSelected}
+                                    className="player-link"
+                                    href={playerHref}
+                                    scroll={false}
+                                    title="Lower ADP is better; open this player's trend"
+                                  >
+                                    <span className="player-name">{row.fullName}</span>
+                                    <span className="trend-link">
+                                      {isSelected ? "Hide trend" : "View trend"}
+                                    </span>
+                                  </Link>
+                                )}
+                                <Link
+                                  aria-expanded={isGameLogSelected}
+                                  className="trend-link game-log-link"
+                                  href={gameLogHref}
+                                  scroll={false}
+                                  title="Open this player's 2025 production game log"
+                                >
+                                  {isGameLogSelected ? "Hide Game Log" : "View Game Log"}
                                 </Link>
-                              )}
+                              </div>
                             </div>
                           </th>
                           <td>
@@ -365,6 +402,23 @@ export default async function Home({ searchParams }: HomeProps) {
                                 platformLabel={`${view.providerLabel} ${view.label}`}
                                 playerName={row.fullName}
                                 points={trendPoints}
+                              />
+                            </td>
+                          </tr>
+                        ) : null}
+                        {isGameLogSelected ? (
+                          <tr className="trend-row game-log-row">
+                            <td
+                              className="trend-cell"
+                              colSpan={
+                                5 +
+                                (comparisonView ? 2 : 0) +
+                                (averageViews.length >= 2 ? 1 : 0)
+                              }
+                            >
+                              <PlayerGameLog
+                                games={gameLog}
+                                playerName={row.fullName}
                               />
                             </td>
                           </tr>

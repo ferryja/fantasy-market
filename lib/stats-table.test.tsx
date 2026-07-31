@@ -1,0 +1,91 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+import { PlayerGameLog } from "../app/components/player-game-log";
+import { StatsTable } from "../app/components/stats-table";
+import type { PlayerGameStat, PlayerSeasonStat } from "./player-stats";
+
+const seasonRow: PlayerSeasonStat = {
+  playerId: "player-a",
+  fullName: "Alpha Runner",
+  position: "RB",
+  season: 2025,
+  recentTeam: "A",
+  games: 1,
+  offenseSnaps: 42,
+  offenseSnapPct: 0.7,
+  carries: 10,
+  carryShare: 0.4,
+  rushingYards: 55,
+  yardsPerCarry: 5.5,
+  rushingTds: 1,
+  receptions: 3,
+  targets: 4,
+  receivingYards: 25,
+  receivingTds: 0,
+  redZoneCarries: 3,
+  redZoneTargets: 1,
+  completions: 0,
+  attempts: 0,
+  passingYards: 0,
+  passingTds: 0,
+  totalTds: 1,
+  fantasyPointsPpr: 17,
+  fantasyPointsPprPerGame: 17,
+  positionSeasonRank: 2,
+  routesRun: null,
+  yardsPerRouteRun: null,
+};
+
+const gameRow: PlayerGameStat = {
+  ...seasonRow,
+  nflversePlayerId: "00-1",
+  week: 1,
+  gameId: "2025_01_A_B",
+  team: "A",
+  opponent: "B",
+  teamCarries: 25,
+  positionWeekRank: 2,
+};
+
+describe("StatsTable", () => {
+  it("renders exact season metrics, sortable links, a game-log action, and unavailable YPRR", () => {
+    const markup = renderToStaticMarkup(
+      <StatsTable
+        rows={[seasonRow]}
+        sort="fantasyPointsPpr"
+        direction="desc"
+      />,
+    );
+
+    expect(markup).toContain("Alpha Runner");
+    expect(markup).toContain("RB2");
+    expect(markup).toContain("40.0%");
+    expect(markup).toContain("5.5");
+    expect(markup).toContain("17.0");
+    expect(markup).toContain("YPRR");
+    expect(markup).toContain("—");
+    expect(markup).toContain("View Game Log");
+    expect(markup).toContain("sort=carryShare");
+    expect(markup).toContain("player=player-a");
+  });
+});
+
+describe("PlayerGameLog", () => {
+  it("renders a weekly position rank and every researched game metric", () => {
+    const markup = renderToStaticMarkup(
+      <PlayerGameLog playerName="Alpha Runner" games={[gameRow]} />,
+    );
+
+    expect(markup).toContain("2025 Game Log");
+    expect(markup).toContain("Week 1");
+    expect(markup).toContain("RB2");
+    expect(markup).toContain("Snap %");
+    expect(markup).toContain("Carry share");
+    expect(markup).toContain("RZ car");
+    expect(markup).toContain("RZ tgt");
+    expect(markup).toContain("Pass yds");
+    expect(markup).toContain("YPRR");
+    expect(markup).toContain("—");
+  });
+});

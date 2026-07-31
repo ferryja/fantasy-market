@@ -10,7 +10,8 @@
     "test": "vitest run",
     "import:sleeper": "tsx scripts/import-sleeper-adp.ts",
     "import:espn-fsp": "tsx scripts/import-google-sheets-espn-adp.ts",
-    "import:underdog": "tsx scripts/import-underdog-adp.ts"
+    "import:underdog": "tsx scripts/import-underdog-adp.ts",
+    "import:nflverse-stats": "tsx scripts/import-nflverse-stats.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.110.8",

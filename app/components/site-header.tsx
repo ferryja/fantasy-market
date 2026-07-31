@@ -1,7 +1,15 @@
 import Image from "next/image";
 import Link from "next/link";
 
-export function SiteHeader({ season }: { season: number }) {
+interface SiteHeaderProps {
+  season: number;
+  activeTab?: "adp" | "stats";
+}
+
+export function SiteHeader({ season, activeTab = "adp" }: SiteHeaderProps) {
+  const adpActive = activeTab === "adp";
+  const statsActive = activeTab === "stats";
+
   return (
     <>
       <header className="site-masthead">
@@ -28,8 +36,19 @@ export function SiteHeader({ season }: { season: number }) {
         </div>
       </header>
       <nav aria-label="Primary" className="product-navigation">
-        <Link aria-current="page" className="product-navigation-link active" href="/">
+        <Link
+          aria-current={adpActive ? "page" : undefined}
+          className={`product-navigation-link${adpActive ? " active" : ""}`}
+          href="/"
+        >
           ADP
+        </Link>
+        <Link
+          aria-current={statsActive ? "page" : undefined}
+          className={`product-navigation-link${statsActive ? " active" : ""}`}
+          href="/stats"
+        >
+          Stats
         </Link>
       </nav>
     </>

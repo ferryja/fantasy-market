@@ -1,6 +1,15 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import type {
+  NflverseStatsRepository,
+  StatsImportStart,
+} from "./nflverse-stats-import";
+import type {
+  FantasyPosition,
+  PlayerGameStat,
+  PlayerSeasonStat,
+} from "./player-stats";
+import type {
   AdpSnapshotInsert,
   GoogleSheetsEspnAdpRepository,
   ProviderPlayer,
@@ -186,6 +195,146 @@ export async function getPlayerAdpHistory(
   }));
 }
 
+interface StatsQueryOptions {
+  season: number;
+}
+
+interface PlayerGameLogOptions extends StatsQueryOptions {
+  playerId: string;
+}
+
+type StatsDatabaseRow = Record<string, unknown> & {
+  players: unknown;
+};
+
+function joinedStatsPlayer(value: unknown): Record<string, unknown> {
+  const player = Array.isArray(value) ? value[0] : value;
+  if (!player || typeof player !== "object") {
+    throw new Error("Player stats row is missing joined player metadata");
+  }
+  return player as Record<string, unknown>;
+}
+
+function databaseNumber(value: unknown): number {
+  return Number(value ?? 0);
+}
+
+function databaseNullableNumber(value: unknown): number | null {
+  return value === null || value === undefined ? null : Number(value);
+}
+
+function mapSeasonStatsRow(row: StatsDatabaseRow): PlayerSeasonStat {
+  const player = joinedStatsPlayer(row.players);
+  return {
+    playerId: String(row.player_id),
+    fullName: String(player.full_name),
+    position: String(player.position) as FantasyPosition,
+    season: databaseNumber(row.season),
+    recentTeam: row.recent_team === null ? null : String(row.recent_team),
+    games: databaseNumber(row.games),
+    offenseSnaps: databaseNullableNumber(row.offense_snaps),
+    offenseSnapPct: databaseNullableNumber(row.offense_snap_pct),
+    carries: databaseNumber(row.carries),
+    carryShare: databaseNullableNumber(row.carry_share),
+    rushingYards: databaseNumber(row.rushing_yards),
+    yardsPerCarry: databaseNullableNumber(row.yards_per_carry),
+    rushingTds: databaseNumber(row.rushing_tds),
+    receptions: databaseNumber(row.receptions),
+    targets: databaseNumber(row.targets),
+    receivingYards: databaseNumber(row.receiving_yards),
+    receivingTds: databaseNumber(row.receiving_tds),
+    redZoneCarries: databaseNumber(row.red_zone_carries),
+    redZoneTargets: databaseNumber(row.red_zone_targets),
+    completions: databaseNumber(row.completions),
+    attempts: databaseNumber(row.attempts),
+    passingYards: databaseNumber(row.passing_yards),
+    passingTds: databaseNumber(row.passing_tds),
+    totalTds: databaseNumber(row.total_tds),
+    fantasyPointsPpr: databaseNumber(row.fantasy_points_ppr),
+    fantasyPointsPprPerGame: databaseNumber(row.fantasy_points_ppr_per_game),
+    positionSeasonRank: databaseNumber(row.position_season_rank),
+    routesRun: null,
+    yardsPerRouteRun: null,
+  };
+}
+
+export async function getPlayerSeasonStats(
+  client: SupabaseClient,
+  { season }: StatsQueryOptions,
+): Promise<PlayerSeasonStat[]> {
+  const { data, error } = await client
+    .from("player_season_stats")
+    .select("*,players!inner(id,full_name,position)")
+    .eq("season", season)
+    .eq("season_type", "REG");
+  throwDatabaseError("Failed to load player season stats", error);
+  return ((data ?? []) as unknown as StatsDatabaseRow[]).map(mapSeasonStatsRow);
+}
+
+export async function getPlayerGameLog(
+  client: SupabaseClient,
+  { season, playerId }: PlayerGameLogOptions,
+): Promise<PlayerGameStat[]> {
+  const { data, error } = await client
+    .from("player_game_stats")
+    .select(
+      "*,players!inner(id,full_name,position,player_external_ids(provider_key,external_id))",
+    )
+    .eq("season", season)
+    .eq("season_type", "REG")
+    .eq("player_id", playerId)
+    .order("week", { ascending: true });
+  throwDatabaseError("Failed to load player game log", error);
+  return ((data ?? []) as unknown as StatsDatabaseRow[]).map((row) => {
+    const player = joinedStatsPlayer(row.players);
+    const externalIdsValue = player.player_external_ids;
+    const externalIds = Array.isArray(externalIdsValue)
+      ? externalIdsValue
+      : externalIdsValue
+        ? [externalIdsValue]
+        : [];
+    const nflverseIdentity = externalIds.find(
+      (identity) =>
+        typeof identity === "object" &&
+        identity !== null &&
+        (identity as Record<string, unknown>).provider_key === "nflverse-gsis",
+    ) as Record<string, unknown> | undefined;
+    return {
+      playerId: String(row.player_id),
+      nflversePlayerId: String(nflverseIdentity?.external_id ?? ""),
+      fullName: String(player.full_name),
+      position: String(player.position) as FantasyPosition,
+      season: databaseNumber(row.season),
+      week: databaseNumber(row.week),
+      gameId: String(row.game_id),
+      team: String(row.team),
+      opponent: String(row.opponent),
+      completions: databaseNumber(row.completions),
+      attempts: databaseNumber(row.attempts),
+      passingYards: databaseNumber(row.passing_yards),
+      passingTds: databaseNumber(row.passing_tds),
+      carries: databaseNumber(row.carries),
+      rushingYards: databaseNumber(row.rushing_yards),
+      rushingTds: databaseNumber(row.rushing_tds),
+      receptions: databaseNumber(row.receptions),
+      targets: databaseNumber(row.targets),
+      receivingYards: databaseNumber(row.receiving_yards),
+      receivingTds: databaseNumber(row.receiving_tds),
+      fantasyPointsPpr: databaseNumber(row.fantasy_points_ppr),
+      offenseSnaps: databaseNullableNumber(row.offense_snaps),
+      offenseSnapPct: databaseNullableNumber(row.offense_snap_pct),
+      teamCarries: databaseNullableNumber(row.team_carries),
+      carryShare: databaseNullableNumber(row.carry_share),
+      yardsPerCarry: databaseNullableNumber(row.yards_per_carry),
+      redZoneCarries: databaseNumber(row.red_zone_carries),
+      redZoneTargets: databaseNumber(row.red_zone_targets),
+      positionWeekRank: databaseNumber(row.position_week_rank),
+      routesRun: null,
+      yardsPerRouteRun: null,
+    };
+  });
+}
+
 interface CanonicalPlayerRow {
   id: string;
   first_name: string;
@@ -273,6 +422,127 @@ export function createSupabaseAdpRepository(
       }));
       const { error } = await client.from("adp_snapshots").insert(rows);
       throwDatabaseError("Failed to insert ADP snapshots", error);
+    },
+  };
+}
+
+function gameStatRow(row: PlayerGameStat, sourceUpdatedAt: string | null) {
+  return {
+    player_id: row.playerId,
+    season: row.season,
+    week: row.week,
+    game_id: row.gameId,
+    team: row.team,
+    opponent: row.opponent,
+    offense_snaps: row.offenseSnaps,
+    offense_snap_pct: row.offenseSnapPct,
+    team_carries: row.teamCarries,
+    carry_share: row.carryShare,
+    carries: row.carries,
+    rushing_yards: row.rushingYards,
+    yards_per_carry: row.yardsPerCarry,
+    rushing_tds: row.rushingTds,
+    receptions: row.receptions,
+    targets: row.targets,
+    receiving_yards: row.receivingYards,
+    receiving_tds: row.receivingTds,
+    red_zone_carries: row.redZoneCarries,
+    red_zone_targets: row.redZoneTargets,
+    completions: row.completions,
+    attempts: row.attempts,
+    passing_yards: row.passingYards,
+    passing_tds: row.passingTds,
+    fantasy_points_ppr: row.fantasyPointsPpr,
+    position_week_rank: row.positionWeekRank,
+    routes_run: row.routesRun,
+    yards_per_route_run: row.yardsPerRouteRun,
+    source_updated_at: sourceUpdatedAt,
+  };
+}
+
+function seasonStatRow(row: PlayerSeasonStat, sourceUpdatedAt: string | null) {
+  return {
+    player_id: row.playerId,
+    season: row.season,
+    recent_team: row.recentTeam,
+    games: row.games,
+    offense_snaps: row.offenseSnaps,
+    offense_snap_pct: row.offenseSnapPct,
+    carries: row.carries,
+    carry_share: row.carryShare,
+    rushing_yards: row.rushingYards,
+    yards_per_carry: row.yardsPerCarry,
+    rushing_tds: row.rushingTds,
+    receptions: row.receptions,
+    targets: row.targets,
+    receiving_yards: row.receivingYards,
+    receiving_tds: row.receivingTds,
+    red_zone_carries: row.redZoneCarries,
+    red_zone_targets: row.redZoneTargets,
+    completions: row.completions,
+    attempts: row.attempts,
+    passing_yards: row.passingYards,
+    passing_tds: row.passingTds,
+    total_tds: row.totalTds,
+    fantasy_points_ppr: row.fantasyPointsPpr,
+    fantasy_points_ppr_per_game: row.fantasyPointsPprPerGame,
+    position_season_rank: row.positionSeasonRank,
+    routes_run: row.routesRun,
+    yards_per_route_run: row.yardsPerRouteRun,
+    source_updated_at: sourceUpdatedAt,
+  };
+}
+
+export function createSupabaseStatsRepository(
+  client: SupabaseClient,
+): NflverseStatsRepository {
+  const players = createSupabaseAdpRepository(client);
+  return {
+    getCanonicalPlayers: players.getCanonicalPlayers,
+    upsertPlayers: players.upsertPlayers,
+
+    async startImport(input: StatsImportStart) {
+      const { data, error } = await client
+        .from("stats_import_runs")
+        .insert({
+          season: input.season,
+          status: "running",
+          source_updated_at: input.sourceUpdatedAt,
+          source_urls: input.sourceUrls,
+        })
+        .select("id")
+        .single();
+      throwDatabaseError("Failed to start nflverse stats import", error);
+      if (!data) throw new Error("Stats import did not return a run id");
+      return Number(data.id);
+    },
+
+    async replaceSeasonStats(
+      runId: number,
+      gameRows: PlayerGameStat[],
+      seasonRows: PlayerSeasonStat[],
+      sourceUpdatedAt: string | null,
+    ) {
+      const { error } = await client.rpc("replace_nflverse_season_stats", {
+        p_run_id: runId,
+        p_game_stats: gameRows.map((row) => gameStatRow(row, sourceUpdatedAt)),
+        p_season_stats: seasonRows.map((row) =>
+          seasonStatRow(row, sourceUpdatedAt),
+        ),
+      });
+      throwDatabaseError("Failed to replace nflverse season stats", error);
+    },
+
+    async markImportFailed(runId: number, message: string) {
+      const { error } = await client
+        .from("stats_import_runs")
+        .update({
+          status: "failed",
+          error_message: message.slice(0, 2_000),
+          completed_at: new Date().toISOString(),
+        })
+        .eq("id", runId);
+      throwDatabaseError("Failed to mark nflverse stats import as failed", error);
     },
   };
 }
