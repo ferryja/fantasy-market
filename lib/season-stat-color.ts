@@ -22,6 +22,7 @@ function thresholdFor(row: GradeableStat, key: StatsSortKey): Threshold | null {
     case "targets":
       return { low: byPosition({ QB: 0, RB: 2, WR: 2, TE: 2.5 }, row.position), high: byPosition({ QB: 0, RB: 5, WR: 7, TE: 6 }, row.position), value: (item) => "games" in item ? (item.games ? item.targets / item.games : null) : item.targets };
     case "fantasyPointsPpr":
+    case "fantasyPointsPprPerGame":
       return { low: byPosition({ QB: 13, RB: 8, WR: 8, TE: 6 }, row.position), high: byPosition({ QB: 22, RB: 17, WR: 17, TE: 14 }, row.position), value: (item) => "fantasyPointsPprPerGame" in item ? item.fantasyPointsPprPerGame : item.fantasyPointsPpr };
     case "yardsPerCarry":
       return { low: 3.6, high: 5, value: (item) => item.yardsPerCarry };

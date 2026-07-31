@@ -13,6 +13,7 @@ interface SortColumn {
 }
 
 const sortColumns: SortColumn[] = [
+  { key: "fantasyPointsPprPerGame", label: "PPR/G" },
   { key: "games", label: "G" },
   { key: "offenseSnapPct", label: "Snap %" },
   { key: "carryShare", label: "Carry share" },
@@ -47,6 +48,7 @@ function value(row: PlayerSeasonStat, key: StatsSortKey): string {
   }
   if (
     key === "fantasyPointsPpr" ||
+    key === "fantasyPointsPprPerGame" ||
     key === "yardsPerCarry"
   ) {
     return Number(result).toFixed(1);

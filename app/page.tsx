@@ -26,12 +26,14 @@ import {
   resolveComparisonView,
   resolveConsensusViews,
 } from "@/lib/adp-view";
+import { getSeasonStatColor, getSeasonStatLabel } from "../lib/season-stat-color";
 import { filterPlayersByName } from "@/lib/player-search";
 import {
   createSupabaseServerClient,
   getLatestAdpSnapshot,
   getPlayerAdpHistory,
   getPlayerGameLog,
+  getPlayerSeasonStats,
 } from "@/lib/supabase";
 
 const positionStyles: Record<string, string> = {
@@ -87,10 +89,16 @@ export default async function Home({ searchParams }: HomeProps) {
     ]),
   ];
   const client = createSupabaseServerClient();
-  const snapshots = await Promise.all(
-    sourceSlugs.map((sourceSlug) =>
-      getLatestAdpSnapshot(client, { season, sourceSlug }),
+  const [snapshots, seasonStats] = await Promise.all([
+    Promise.all(
+      sourceSlugs.map((sourceSlug) =>
+        getLatestAdpSnapshot(client, { season, sourceSlug }),
+      ),
     ),
+    getPlayerSeasonStats(client, { season: 2025 }),
+  ]);
+  const seasonStatsByPlayerId = new Map(
+    seasonStats.map((row) => [row.playerId, row]),
   );
   const rowsBySource = new Map(
     sourceSlugs.map((sourceSlug, index) => [sourceSlug, snapshots[index]]),
@@ -286,6 +294,7 @@ export default async function Home({ searchParams }: HomeProps) {
                     <th scope="col">Player</th>
                     <th scope="col">Pos</th>
                     <th scope="col">Team</th>
+                    <th className="numeric" scope="col">2025 PPG</th>
                     <th className="numeric" scope="col">
                       {view.providerLabel} {view.label} ADP
                     </th>
@@ -307,6 +316,10 @@ export default async function Home({ searchParams }: HomeProps) {
                 <tbody>
                   {rows.map((row, index) => {
                     const isSelected = selectedPlayer?.playerId === row.playerId;
+                    const seasonStat = seasonStatsByPlayerId.get(row.playerId);
+                    const ppgLabel = seasonStat
+                      ? getSeasonStatLabel(seasonStat, "fantasyPointsPprPerGame")
+                      : "not graded";
                     const isGameLogSelected =
                       selectedGameLogPlayer?.playerId === row.playerId;
                     const selectedGameLogQuery = selectedGameLogPlayer
@@ -370,6 +383,15 @@ export default async function Home({ searchParams }: HomeProps) {
                             </span>
                           </td>
                           <td className="team-cell">{row.team ?? "FA"}</td>
+                          <td className="numeric">
+                            <span
+                              className={ppgLabel === "not graded" ? "stat-value" : "stat-grade"}
+                              style={seasonStat ? getSeasonStatColor(seasonStat, "fantasyPointsPprPerGame") : undefined}
+                              title={ppgLabel === "not graded" ? "2025 PPR points per game unavailable" : `${ppgLabel}; position-aware 2025 PPR points per game`}
+                            >
+                              {seasonStat?.fantasyPointsPprPerGame.toFixed(1) ?? "—"}
+                            </span>
+                          </td>
                           <td className="metric-cell numeric">
                             {row.baseAdp?.toFixed(1) ?? "—"}
                           </td>
@@ -412,7 +434,7 @@ export default async function Home({ searchParams }: HomeProps) {
                             <td
                               className="trend-cell"
                               colSpan={
-                                5 +
+                                6 +
                                 (comparisonView ? 2 : 0) +
                                 (averageViews.length >= 2 ? 1 : 0)
                               }
@@ -430,7 +452,7 @@ export default async function Home({ searchParams }: HomeProps) {
                             <td
                               className="trend-cell"
                               colSpan={
-                                5 +
+                                6 +
                                 (comparisonView ? 2 : 0) +
                                 (averageViews.length >= 2 ? 1 : 0)
                               }

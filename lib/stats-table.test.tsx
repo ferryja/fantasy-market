@@ -64,7 +64,9 @@ describe("StatsTable", () => {
     expect(markup).toContain("40.0%");
     expect(markup).toContain("5.5");
     expect(markup).toContain("17.0");
-    expect(markup).toContain("YPRR");
+    expect(markup).toContain("PPR/G");
+    expect(markup).toContain("stat-grade");
+    expect(markup.indexOf("PPR/G")).toBeLessThan(markup.indexOf(">G<"));
     expect(markup).toContain("—");
     expect(markup).toContain("View Game Log");
     expect(markup).toContain("sort=carryShare");

@@ -31,6 +31,9 @@ describe("ADP page source selection", () => {
     expect(page).toContain("Selected average ADP");
     expect(page).toContain("averageSourceCount");
     expect(page).toContain("getPlayerAdpHistory(client");
+    expect(page).toContain("getPlayerSeasonStats(client, { season: 2025 })");
+    expect(page).toContain("2025 PPG");
+    expect(page).toContain("seasonStatsByPlayerId");
     expect(page).toContain("<AdpTrendChart");
     expect(page).toContain("View trend");
     expect(page).toContain("scroll={false}");
