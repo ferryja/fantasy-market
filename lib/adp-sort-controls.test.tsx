@@ -17,6 +17,7 @@ describe("AdpSortControls", () => {
         averageSort
         comparisonView={comparisonView}
         gapSort={null}
+        searchQuery="mccaffrey"
         selectedViews={resolveConsensusViews([
           "sleeper-half-ppr",
           "espn-fsp",
@@ -30,17 +31,18 @@ describe("AdpSortControls", () => {
     expect(markup).toContain("Biggest values");
     expect(markup).toContain("Biggest fades");
     expect(markup).toContain("Lowest average ADP");
+    expect(markup).toContain("q=mccaffrey");
     expect(markup).toContain(
-      'href="/?provider=sleeper&amp;format=half_ppr&amp;compare=underdog-half-ppr&amp;average=sleeper-half-ppr&amp;average=espn-fsp"',
+      'href="/?provider=sleeper&amp;format=half_ppr&amp;compare=underdog-half-ppr&amp;average=sleeper-half-ppr&amp;average=espn-fsp&amp;q=mccaffrey"',
     );
     expect(markup).toContain(
-      'href="/?provider=sleeper&amp;format=half_ppr&amp;compare=underdog-half-ppr&amp;average=sleeper-half-ppr&amp;average=espn-fsp&amp;gapSort=value"',
+      'href="/?provider=sleeper&amp;format=half_ppr&amp;compare=underdog-half-ppr&amp;average=sleeper-half-ppr&amp;average=espn-fsp&amp;q=mccaffrey&amp;gapSort=value"',
     );
     expect(markup).toContain(
-      'href="/?provider=sleeper&amp;format=half_ppr&amp;compare=underdog-half-ppr&amp;average=sleeper-half-ppr&amp;average=espn-fsp&amp;gapSort=fade"',
+      'href="/?provider=sleeper&amp;format=half_ppr&amp;compare=underdog-half-ppr&amp;average=sleeper-half-ppr&amp;average=espn-fsp&amp;q=mccaffrey&amp;gapSort=fade"',
     );
     expect(markup).toContain(
-      'href="/?provider=sleeper&amp;format=half_ppr&amp;compare=underdog-half-ppr&amp;average=sleeper-half-ppr&amp;average=espn-fsp&amp;averageSort=adp"',
+      'href="/?provider=sleeper&amp;format=half_ppr&amp;compare=underdog-half-ppr&amp;average=sleeper-half-ppr&amp;average=espn-fsp&amp;q=mccaffrey&amp;averageSort=adp"',
     );
     expect(markup).toContain('aria-current="page"');
   });

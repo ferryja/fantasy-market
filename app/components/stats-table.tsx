@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { getSeasonStatColor, getSeasonStatLabel } from "../../lib/season-stat-color";
 import type {
   PlayerSeasonStat,
   StatsSortDirection,
@@ -57,11 +58,14 @@ export function StatsTable({
   rows,
   sort,
   direction,
+  searchQuery,
 }: {
   rows: PlayerSeasonStat[];
   sort: StatsSortKey;
   direction: StatsSortDirection;
+  searchQuery?: string;
 }) {
+  const searchSuffix = searchQuery ? `&q=${encodeURIComponent(searchQuery)}` : "";
   return (
     <div className="table-scroll stats-table-scroll">
       <table className="stats-table season-stats-table">
@@ -77,7 +81,7 @@ export function StatsTable({
                 <th aria-sort={active ? (direction === "asc" ? "ascending" : "descending") : undefined} key={column.key} scope="col">
                   <Link
                     className={`stats-sort-link${active ? " active" : ""}`}
-                    href={`/stats?sort=${column.key}&dir=${nextDirection}`}
+                    href={`/stats?sort=${column.key}&dir=${nextDirection}${searchSuffix}`}
                     scroll={false}
                   >
                     {column.label}
@@ -98,7 +102,7 @@ export function StatsTable({
                 <span className="stats-player-name">{row.fullName}</span>
                 <Link
                   className="trend-link"
-                  href={`/stats?sort=${sort}&dir=${direction}&player=${encodeURIComponent(row.playerId)}`}
+                  href={`/stats?sort=${sort}&dir=${direction}${searchSuffix}&player=${encodeURIComponent(row.playerId)}`}
                   scroll={false}
                 >
                   View Game Log
@@ -110,11 +114,20 @@ export function StatsTable({
                 </span>
               </td>
               <td className="team-cell">{row.recentTeam ?? "FA"}</td>
-              {sortColumns.map((column) => (
-                <td className="numeric" key={column.key}>
-                  {value(row, column.key)}
-                </td>
-              ))}
+              {sortColumns.map((column) => {
+                const label = getSeasonStatLabel(row, column.key);
+                return (
+                  <td className="numeric" key={column.key}>
+                    <span
+                      className={label === "not graded" ? "stat-value" : "stat-grade"}
+                      style={getSeasonStatColor(row, column.key)}
+                      title={label === "not graded" ? undefined : `${label}; position-aware season rate`}
+                    >
+                      {value(row, column.key)}
+                    </span>
+                  </td>
+                );
+              })}
               <td className="numeric">—</td>
             </tr>
           ))}

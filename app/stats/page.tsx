@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { PlayerGameLog } from "@/app/components/player-game-log";
 import { SiteHeader } from "@/app/components/site-header";
 import { StatsTable } from "@/app/components/stats-table";
+import { filterPlayersByName } from "@/lib/player-search";
 import {
   resolveSeasonStatSort,
   sortSeasonStats,
@@ -22,6 +23,7 @@ interface StatsPageProps {
     sort?: string | string[];
     dir?: string | string[];
     player?: string | string[];
+    q?: string | string[];
   }>;
 }
 
@@ -35,13 +37,15 @@ export default async function StatsPage({ searchParams }: StatsPageProps) {
   const sort = resolveSeasonStatSort(params.sort);
   const direction: StatsSortDirection = first(params.dir) === "asc" ? "asc" : "desc";
   const selectedPlayerId = first(params.player);
+  const searchQuery = first(params.q) ?? "";
   const client = createSupabaseServerClient();
-  const seasonRows = sortSeasonStats(
+  const allSeasonRows = sortSeasonStats(
     await getPlayerSeasonStats(client, { season: STATS_SEASON }),
     sort,
     direction,
   );
-  const selectedPlayer = seasonRows.find(
+  const seasonRows = filterPlayersByName(allSeasonRows, searchQuery);
+  const selectedPlayer = allSeasonRows.find(
     (row) => row.playerId === selectedPlayerId,
   );
   const gameLog = selectedPlayer
@@ -74,7 +78,7 @@ export default async function StatsPage({ searchParams }: StatsPageProps) {
         {selectedPlayer ? (
           <section aria-label={`${selectedPlayer.fullName} 2025 game log`} className="selected-game-log">
             <div className="game-log-close-row">
-              <Link href={`/stats?sort=${sort}&dir=${direction}`} scroll={false}>
+              <Link href={`/stats?sort=${sort}&dir=${direction}${searchQuery ? `&q=${encodeURIComponent(searchQuery)}` : ""}`} scroll={false}>
                 Close game log
               </Link>
             </div>
@@ -88,7 +92,23 @@ export default async function StatsPage({ searchParams }: StatsPageProps) {
               <span className="page-kicker">Season intelligence board</span>
               <h2 id="season-stats-heading">2025 Regular Season</h2>
             </div>
-            <span className="board-meta">Select any header to sort</span>
+            <div className="stats-board-tools">
+              <form action="/stats" className="player-search" role="search">
+                <input name="sort" type="hidden" value={sort} />
+                <input name="dir" type="hidden" value={direction} />
+                {selectedPlayerId ? <input name="player" type="hidden" value={selectedPlayerId} /> : null}
+                <label className="sr-only" htmlFor="stats-player-search">Search player</label>
+                <input
+                  defaultValue={searchQuery}
+                  id="stats-player-search"
+                  name="q"
+                  placeholder="Search player"
+                  type="search"
+                />
+                <button type="submit">Search</button>
+              </form>
+              <span className="board-meta">Select any header to sort</span>
+            </div>
           </div>
           {seasonRows.length === 0 ? (
             <div className="empty-state">
@@ -98,6 +118,7 @@ export default async function StatsPage({ searchParams }: StatsPageProps) {
             <StatsTable
               direction={direction}
               rows={seasonRows}
+              searchQuery={searchQuery}
               sort={sort}
             />
           )}
@@ -119,7 +140,11 @@ export default async function StatsPage({ searchParams }: StatsPageProps) {
           . Red-zone opportunities are derived from play-by-play at or inside
           the opponent 20-yard line. Carry share is player carries divided by
           team carries in the applicable games. YPRR is intentionally shown as
-          unavailable rather than estimated.
+          unavailable rather than estimated. Highlighted stat cells use a
+          red → yellow → green gradient: the strongest grade is based on
+          position-aware per-game usage (snap share, carry share, targets) and
+          production (PPR points per game; YPC where applicable). Hover a cell
+          for its grade.
         </footer>
       </div>
     </main>

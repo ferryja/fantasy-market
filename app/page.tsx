@@ -26,6 +26,7 @@ import {
   resolveComparisonView,
   resolveConsensusViews,
 } from "@/lib/adp-view";
+import { filterPlayersByName } from "@/lib/player-search";
 import {
   createSupabaseServerClient,
   getLatestAdpSnapshot,
@@ -58,6 +59,7 @@ interface HomeProps {
     gapSort?: string | string[];
     average?: string | string[];
     averageSort?: string | string[];
+    q?: string | string[];
   }>;
 }
 
@@ -106,9 +108,11 @@ export default async function Home({ searchParams }: HomeProps) {
   const averageSort =
     averageViews.length >= 2 && resolveAverageSort(params.averageSort);
   const gapSort = averageSort ? null : resolveGapSort(params.gapSort);
-  const rows = averageSort
+  const searchQuery = Array.isArray(params.q) ? params.q[0] ?? "" : params.q ?? "";
+  const rankedRows = averageSort
     ? sortConsensusAdp(consensus)
     : sortAdpComparison(consensus, gapSort);
+  const rows = filterPlayersByName(rankedRows, searchQuery);
   const requestedPlayerId = Array.isArray(params.player)
     ? params.player[0]
     : params.player;
@@ -145,7 +149,8 @@ export default async function Home({ searchParams }: HomeProps) {
     : gapSort
       ? `&gapSort=${gapSort}`
       : "";
-  const basePageHref = `/?provider=${view.provider}&format=${view.scoringFormat}${comparisonQuery}${averageQuery}${sortQuery}`;
+  const searchQuerySuffix = searchQuery ? `&q=${encodeURIComponent(searchQuery)}` : "";
+  const basePageHref = `/?provider=${view.provider}&format=${view.scoringFormat}${comparisonQuery}${averageQuery}${sortQuery}${searchQuerySuffix}`;
   const updatedAt = baseRows[0]?.snapshotAt
     ? new Intl.DateTimeFormat("en-US", {
         dateStyle: "medium",
@@ -246,11 +251,25 @@ export default async function Home({ searchParams }: HomeProps) {
                   ) : null}
                 </div>
               </div>
+              <form action="/" className="player-search" role="search">
+                <input name="provider" type="hidden" value={view.provider} />
+                <input name="format" type="hidden" value={view.scoringFormat} />
+                {comparisonView ? <input name="compare" type="hidden" value={comparisonView.sourceSlug} /> : null}
+                {selectedAverageViews.map((item) => <input key={item.sourceSlug} name="average" type="hidden" value={item.sourceSlug} />)}
+                {gapSort ? <input name="gapSort" type="hidden" value={gapSort} /> : null}
+                {averageSort ? <input name="averageSort" type="hidden" value="adp" /> : null}
+                {requestedPlayerId ? <input name="player" type="hidden" value={requestedPlayerId} /> : null}
+                {requestedGameLogPlayerId ? <input name="gameLog" type="hidden" value={requestedGameLogPlayerId} /> : null}
+                <label className="sr-only" htmlFor="adp-player-search">Search player</label>
+                <input defaultValue={searchQuery} id="adp-player-search" name="q" placeholder="Search player" type="search" />
+                <button type="submit">Search</button>
+              </form>
               {comparisonView || averageViews.length >= 2 ? (
                 <AdpSortControls
                   averageSort={averageSort}
                   comparisonView={comparisonView}
                   gapSort={gapSort}
+                  searchQuery={searchQuery}
                   selectedViews={selectedAverageViews}
                   view={view}
                 />

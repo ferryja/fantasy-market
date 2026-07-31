@@ -55,6 +55,7 @@ describe("StatsTable", () => {
         rows={[seasonRow]}
         sort="fantasyPointsPpr"
         direction="desc"
+        searchQuery="alpha"
       />,
     );
 
@@ -67,6 +68,9 @@ describe("StatsTable", () => {
     expect(markup).toContain("—");
     expect(markup).toContain("View Game Log");
     expect(markup).toContain("sort=carryShare");
+    expect(markup).toContain("q=alpha");
+    expect(markup).toContain("stat-grade");
+    expect(markup).toContain("strong usage");
     expect(markup).toContain("player=player-a");
   });
 });

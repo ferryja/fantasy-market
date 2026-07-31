@@ -13,12 +13,14 @@ export function AdpSortControls({
   selectedViews,
   gapSort,
   averageSort,
+  searchQuery,
 }: {
   view: AdpView;
   comparisonView: AdpView | null;
   selectedViews: AdpView[];
   gapSort: GapSort;
   averageSort: boolean;
+  searchQuery?: string;
 }) {
   const comparisonQuery = comparisonView
     ? `&compare=${comparisonView.sourceSlug}`
@@ -26,7 +28,8 @@ export function AdpSortControls({
   const averageQuery = selectedViews
     .map((item) => `&average=${item.sourceSlug}`)
     .join("");
-  const baseHref = `/?provider=${view.provider}&format=${view.scoringFormat}${comparisonQuery}${averageQuery}`;
+  const searchQuerySuffix = searchQuery ? `&q=${encodeURIComponent(searchQuery)}` : "";
+  const baseHref = `/?provider=${view.provider}&format=${view.scoringFormat}${comparisonQuery}${averageQuery}${searchQuerySuffix}`;
   const options: Array<{
     label: string;
     href: string;
