@@ -14,6 +14,10 @@ async function main() {
     import("../lib/supabase"),
   ]);
   const data = await sourceModule.loadNflverseSeasonData(season);
+  if (data.weekly.length === 0) {
+    console.log(`nflverse returned no player-game rows; skipped import for ${season}`);
+    return;
+  }
   const client = supabaseModule.createSupabaseServerClient();
   const repository = supabaseModule.createSupabaseStatsRepository(client);
   const result = await importModule.importNflverseStatsFromData(data, repository);

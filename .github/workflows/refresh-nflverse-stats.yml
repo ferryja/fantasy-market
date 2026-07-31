@@ -1,0 +1,38 @@
+name: Refresh nflverse player stats
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: refresh-nflverse-player-stats
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: ${{ vars.NFLVERSE_LIVE_IMPORT_ENABLED == 'true' }}
+    name: Import configured nflverse season
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@1e60f620b9541d4c16f5feceb6a2a13d99f5b5c5 # v4.0.3
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Import nflverse statistics
+        env:
+          NFL_STATS_SEASON: ${{ vars.NFL_STATS_SEASON }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: npm run import:nflverse-stats

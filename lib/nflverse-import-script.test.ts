@@ -19,4 +19,5 @@ it("provides a season-parameterized nflverse import command", () => {
   expect(script).toContain("loadNflverseSeasonData");
   expect(script).toContain("importNflverseStatsFromData");
   expect(script).toContain("createSupabaseStatsRepository");
+  expect(script).toContain("nflverse returned no player-game rows; skipped import");
 });
