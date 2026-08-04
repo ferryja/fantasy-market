@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ProviderPlayer } from "./adp-import";
 import {
   createSupabaseAdpRepository,
+  getAdpSnapshotForWindow,
   getLatestAdpSnapshot,
   getPlayerAdpHistory,
 } from "./supabase";
@@ -14,6 +15,7 @@ function queryResult(data: unknown, error: { message: string } | null = null) {
   for (const method of [
     "select",
     "eq",
+    "lte",
     "order",
     "limit",
     "single",
@@ -141,6 +143,94 @@ describe("getLatestAdpSnapshot", () => {
     await expect(
       getLatestAdpSnapshot(client, { season: 2026 }),
     ).resolves.toEqual([]);
+  });
+});
+
+describe("getAdpSnapshotForWindow", () => {
+  it("falls back to the oldest available batch and marks a short history explicitly", async () => {
+    const sourceQuery = queryResult({ id: 3 });
+    const noFullWindowQuery = queryResult(null);
+    const oldestQuery = queryResult({ snapshot_at: "2026-08-02T12:00:00.000Z" });
+    const rowsQuery = queryResult([
+      {
+        adp: "29.40",
+        snapshot_at: "2026-08-02T12:00:00.000Z",
+        players: {
+          id: "player-uuid-1",
+          full_name: "Bijan Robinson",
+          position: "RB",
+          team: "ATL",
+          player_external_ids: [
+            { provider_key: "sleeper", external_id: "9509" },
+          ],
+        },
+      },
+    ]);
+    const client = {
+      from: vi
+        .fn()
+        .mockReturnValueOnce(sourceQuery)
+        .mockReturnValueOnce(noFullWindowQuery)
+        .mockReturnValueOnce(oldestQuery)
+        .mockReturnValueOnce(rowsQuery),
+    } as unknown as SupabaseClient;
+
+    const result = await getAdpSnapshotForWindow(client, {
+      season: 2026,
+      sourceSlug: "sleeper-half-ppr",
+      latestSnapshotAt: "2026-08-04T12:00:00.000Z",
+      windowMilliseconds: 7 * 24 * 60 * 60 * 1_000,
+    });
+
+    expect(result).toEqual({
+      rows: [
+        {
+          playerId: "player-uuid-1",
+          sleeperPlayerId: "9509",
+          fullName: "Bijan Robinson",
+          position: "RB",
+          team: "ATL",
+          adp: 29.4,
+          snapshotAt: "2026-08-02T12:00:00.000Z",
+        },
+      ],
+      baselineAt: "2026-08-02T12:00:00.000Z",
+      requestedSince: "2026-07-28T12:00:00.000Z",
+      isPartialWindow: true,
+    });
+    expect(noFullWindowQuery.lte).toHaveBeenCalledWith(
+      "snapshot_at",
+      "2026-07-28T12:00:00.000Z",
+    );
+    expect(oldestQuery.order).toHaveBeenCalledWith("snapshot_at", {
+      ascending: true,
+    });
+  });
+
+  it("reports insufficient data instead of comparing the latest batch with itself", async () => {
+    const latestAt = "2026-08-04T12:00:00.000Z";
+    const client = {
+      from: vi
+        .fn()
+        .mockReturnValueOnce(queryResult({ id: 3 }))
+        .mockReturnValueOnce(queryResult(null))
+        .mockReturnValueOnce(queryResult({ snapshot_at: latestAt })),
+    } as unknown as SupabaseClient;
+
+    await expect(
+      getAdpSnapshotForWindow(client, {
+        season: 2026,
+        sourceSlug: "sleeper-half-ppr",
+        latestSnapshotAt: latestAt,
+        windowMilliseconds: 24 * 60 * 60 * 1_000,
+      }),
+    ).resolves.toEqual({
+      rows: [],
+      baselineAt: null,
+      requestedSince: "2026-08-03T12:00:00.000Z",
+      isPartialWindow: true,
+    });
+    expect(client.from).toHaveBeenCalledTimes(3);
   });
 });
 

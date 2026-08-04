@@ -255,6 +255,29 @@ h1 {
 .apply-feeds:hover { background: var(--blue-bright); }
 
 .data-stage { min-width: 0; padding: 20px 22px 32px; }
+.mover-controls { margin-bottom: 12px; border: 1px solid var(--line); background: #07111a; }
+.mover-tabs { display: flex; min-height: 46px; align-items: stretch; overflow-x: auto; }
+.mover-tab {
+  display: flex;
+  min-width: max-content;
+  align-items: center;
+  border-right: 1px solid var(--line);
+  padding: 0 18px;
+  color: #90a3b5;
+  font: 700 10px var(--font-mono), monospace;
+  letter-spacing: 0.09em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+.mover-tab:hover { background: #0d1d2b; color: var(--ice); }
+.mover-tab.active { background: #0a3e69; color: white; box-shadow: inset 0 -3px var(--blue-bright); }
+.mover-tab.active.riser { background: #0b4938; box-shadow: inset 0 -3px var(--green); }
+.mover-tab.active.faller { background: #57202a; box-shadow: inset 0 -3px var(--red); }
+.mover-windows { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; border-top: 1px solid var(--line); padding: 9px 12px; }
+.mover-windows > span { margin-right: 4px; color: var(--muted); font: 600 9px var(--font-mono), monospace; text-transform: uppercase; }
+.mover-window { border: 1px solid #294158; border-radius: 2px; padding: 5px 9px; color: #9eb1c2; font: 600 9px var(--font-mono), monospace; text-decoration: none; text-transform: uppercase; }
+.mover-window:hover { border-color: var(--blue); color: white; }
+.mover-window.active { border-color: var(--blue-bright); background: #073b69; color: white; }
 .intelligence-board { min-width: 0; }
 .board-head {
   display: flex;

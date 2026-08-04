@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import type { GapSort } from "../../lib/adp-comparison";
+import type { AdpMoverMode, AdpMoverWindow } from "../../lib/adp-movers";
 import {
   getComparisonViews,
   isScoringFormatAvailable,
@@ -29,6 +30,8 @@ function viewHref(
   selectedViews: AdpView[] = [],
   gapSort: GapSort = null,
   averageSort = false,
+  moverMode: AdpMoverMode = "normal",
+  moverWindow: AdpMoverWindow = "24h",
 ) {
   const supportedFormat =
     provider === "espn"
@@ -48,7 +51,9 @@ function viewHref(
     : gapSort
       ? `&gapSort=${gapSort}`
       : "";
-  return `${comparisonHref}${averageQuery}${sortQuery}`;
+  const moverQuery =
+    moverMode === "normal" ? "" : `&mode=${moverMode}&window=${moverWindow}`;
+  return `${comparisonHref}${averageQuery}${sortQuery}${moverQuery}`;
 }
 
 export function AdpNavigation({
@@ -57,12 +62,16 @@ export function AdpNavigation({
   selectedViews = [],
   gapSort = null,
   averageSort = false,
+  moverMode = "normal",
+  moverWindow = "24h",
 }: {
   view: AdpView;
   comparisonSourceSlug?: string;
   selectedViews?: AdpView[];
   gapSort?: GapSort;
   averageSort?: boolean;
+  moverMode?: AdpMoverMode;
+  moverWindow?: AdpMoverWindow;
 }) {
   return (
     <div className="market-navigation-controls">
@@ -84,6 +93,8 @@ export function AdpNavigation({
                   selectedViews,
                   gapSort,
                   averageSort,
+                  moverMode,
+                  moverWindow,
                 )}
                 key={option.provider}
               >
@@ -127,6 +138,8 @@ export function AdpNavigation({
                   selectedViews,
                   gapSort,
                   averageSort,
+                  moverMode,
+                  moverWindow,
                 )}
                 key={option.scoringFormat}
               >
@@ -137,7 +150,8 @@ export function AdpNavigation({
         </span>
       </nav>
 
-      <nav aria-label="Compare against platform" className="control-group">
+      {moverMode === "normal" ? (
+        <nav aria-label="Compare against platform" className="control-group">
         <span className="control-label">
           Compare market <b>B</b>
         </span>
@@ -152,6 +166,8 @@ export function AdpNavigation({
               selectedViews,
               gapSort,
               averageSort,
+              moverMode,
+              moverWindow,
             )}
           >
             No comparison
@@ -170,6 +186,8 @@ export function AdpNavigation({
                   selectedViews,
                   gapSort,
                   averageSort,
+                  moverMode,
+                  moverWindow,
                 )}
                 key={comparisonView.sourceSlug}
               >
@@ -178,7 +196,8 @@ export function AdpNavigation({
             );
           })}
         </span>
-      </nav>
+        </nav>
+      ) : null}
     </div>
   );
 }

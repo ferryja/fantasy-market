@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { Fragment } from "react";
 
 import { AdpConsensusControls } from "@/app/components/adp-consensus-controls";
+import { AdpMoverControls } from "@/app/components/adp-mover-controls";
 import { AdpNavigation } from "@/app/components/adp-navigation";
 import { AdpSortControls } from "@/app/components/adp-sort-controls";
 import { AdpTrendChart } from "@/app/components/adp-trend-chart";
@@ -18,9 +19,16 @@ import {
 } from "@/lib/adp-comparison";
 import {
   buildConsensusAdp,
+  type ConsensusAdpRow,
   resolveAverageSort,
   sortConsensusAdp,
 } from "@/lib/adp-consensus";
+import {
+  ADP_MOVER_WINDOWS,
+  buildAdpMovers,
+  resolveAdpMoverMode,
+  resolveAdpMoverWindow,
+} from "@/lib/adp-movers";
 import {
   resolveAdpView,
   resolveComparisonView,
@@ -30,6 +38,7 @@ import { getSeasonStatColor, getSeasonStatLabel } from "../lib/season-stat-color
 import { filterPlayersByName } from "@/lib/player-search";
 import {
   createSupabaseServerClient,
+  getAdpSnapshotForWindow,
   getLatestAdpSnapshot,
   getPlayerAdpHistory,
   getPlayerGameLog,
@@ -41,6 +50,11 @@ const positionStyles: Record<string, string> = {
   RB: "position-badge position-rb",
   WR: "position-badge position-wr",
   TE: "position-badge position-te",
+};
+
+type DisplayAdpRow = ConsensusAdpRow & {
+  previousAdp: number | null;
+  adpChange: number | null;
 };
 
 function requireSeason() {
@@ -61,6 +75,8 @@ interface HomeProps {
     gapSort?: string | string[];
     average?: string | string[];
     averageSort?: string | string[];
+    mode?: string | string[];
+    window?: string | string[];
     q?: string | string[];
   }>;
 }
@@ -71,14 +87,21 @@ export default async function Home({ searchParams }: HomeProps) {
   const season = requireSeason();
   const params = await searchParams;
   const view = resolveAdpView(params.provider, params.format);
-  const comparisonView = resolveComparisonView(params.compare, view);
+  const moverMode = resolveAdpMoverMode(params.mode);
+  const moverWindow = resolveAdpMoverWindow(params.window);
+  const isMoverMode = moverMode !== "normal";
+  const comparisonView = isMoverMode
+    ? null
+    : resolveComparisonView(params.compare, view);
   const importCommand =
     view.provider === "espn"
       ? "npm run import:espn-fsp"
       : view.provider === "underdog"
         ? "npm run import:underdog"
         : "npm run import:sleeper";
-  const selectedAverageViews = resolveConsensusViews(params.average);
+  const selectedAverageViews = isMoverMode
+    ? []
+    : resolveConsensusViews(params.average);
   const averageViews =
     selectedAverageViews.length >= 2 ? selectedAverageViews : [];
   const sourceSlugs = [
@@ -104,6 +127,23 @@ export default async function Home({ searchParams }: HomeProps) {
     sourceSlugs.map((sourceSlug, index) => [sourceSlug, snapshots[index]]),
   );
   const baseRows = rowsBySource.get(view.sourceSlug) ?? [];
+  const moverWindowOption = ADP_MOVER_WINDOWS.find(
+    (option) => option.value === moverWindow,
+  )!;
+  const windowSnapshot =
+    isMoverMode && baseRows[0]
+      ? await getAdpSnapshotForWindow(client, {
+          season,
+          sourceSlug: view.sourceSlug,
+          latestSnapshotAt: baseRows[0].snapshotAt,
+          windowMilliseconds: moverWindowOption.milliseconds,
+        })
+      : {
+          rows: [],
+          baselineAt: null,
+          requestedSince: null,
+          isPartialWindow: true,
+        };
   const comparisonRows = comparisonView
     ? (rowsBySource.get(comparisonView.sourceSlug) ?? [])
     : [];
@@ -117,10 +157,28 @@ export default async function Home({ searchParams }: HomeProps) {
     averageViews.length >= 2 && resolveAverageSort(params.averageSort);
   const gapSort = averageSort ? null : resolveGapSort(params.gapSort);
   const searchQuery = Array.isArray(params.q) ? params.q[0] ?? "" : params.q ?? "";
-  const rankedRows = averageSort
-    ? sortConsensusAdp(consensus)
-    : sortAdpComparison(consensus, gapSort);
+  const rankedRows: DisplayAdpRow[] = isMoverMode
+    ? buildAdpMovers(baseRows, windowSnapshot.rows, moverMode).map((row) => ({
+        ...row,
+        baseAdp: row.currentAdp,
+        comparisonAdp: null,
+        gap: null,
+        averageAdp: null,
+        averageSourceCount: 0,
+      }))
+    : (averageSort
+        ? sortConsensusAdp(consensus)
+        : sortAdpComparison(consensus, gapSort)
+      ).map((row) => ({
+        ...row,
+        previousAdp: null,
+        adpChange: null,
+      }));
   const rows = filterPlayersByName(rankedRows, searchQuery);
+  const maximumMoverChange = Math.max(
+    0,
+    ...rows.map((row) => Math.abs(row.adpChange ?? 0)),
+  );
   const requestedPlayerId = Array.isArray(params.player)
     ? params.player[0]
     : params.player;
@@ -157,14 +215,24 @@ export default async function Home({ searchParams }: HomeProps) {
     : gapSort
       ? `&gapSort=${gapSort}`
       : "";
+  const moverQuery = isMoverMode
+    ? `&mode=${moverMode}&window=${moverWindow}`
+    : "";
   const searchQuerySuffix = searchQuery ? `&q=${encodeURIComponent(searchQuery)}` : "";
-  const basePageHref = `/?provider=${view.provider}&format=${view.scoringFormat}${comparisonQuery}${averageQuery}${sortQuery}${searchQuerySuffix}`;
+  const basePageHref = `/?provider=${view.provider}&format=${view.scoringFormat}${comparisonQuery}${averageQuery}${sortQuery}${moverQuery}${searchQuerySuffix}`;
   const updatedAt = baseRows[0]?.snapshotAt
     ? new Intl.DateTimeFormat("en-US", {
         dateStyle: "medium",
         timeStyle: "short",
         timeZone: "UTC",
       }).format(new Date(baseRows[0].snapshotAt))
+    : null;
+  const baselineLabel = windowSnapshot.baselineAt
+    ? new Intl.DateTimeFormat("en-US", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: "UTC",
+      }).format(new Date(windowSnapshot.baselineAt))
     : null;
 
   return (
@@ -178,7 +246,9 @@ export default async function Home({ searchParams }: HomeProps) {
             <h1>ADP Intelligence Board</h1>
             <p className="page-deck">
               Platform A is {view.providerLabel} {view.label}
-              {comparisonView ? (
+              {isMoverMode ? (
+                `. Viewing the biggest ${moverMode} on this platform.`
+              ) : comparisonView ? (
                 <>
                   ; comparing against Platform B, {comparisonView.providerLabel}{" "}
                   {comparisonView.label}. Positive gaps are values available later on B.
@@ -207,19 +277,24 @@ export default async function Home({ searchParams }: HomeProps) {
             averageSort={averageSort}
             comparisonSourceSlug={comparisonView?.sourceSlug}
             gapSort={gapSort}
+            moverMode={moverMode}
+            moverWindow={moverWindow}
             selectedViews={selectedAverageViews}
             view={view}
           />
-          <AdpConsensusControls
-            averageSort={averageSort}
-            comparisonView={comparisonView}
-            gapSort={gapSort}
-            selectedViews={selectedAverageViews}
-            view={view}
-          />
+          {!isMoverMode ? (
+            <AdpConsensusControls
+              averageSort={averageSort}
+              comparisonView={comparisonView}
+              gapSort={gapSort}
+              selectedViews={selectedAverageViews}
+              view={view}
+            />
+          ) : null}
         </aside>
 
         <section className="data-stage">
+          <AdpMoverControls mode={moverMode} view={view} window={moverWindow} />
 
         {baseRows.length === 0 ? (
           <section className="empty-state">
@@ -234,12 +309,36 @@ export default async function Home({ searchParams }: HomeProps) {
             <header className="board-head">
               <div>
                 <h2>
-                  {comparisonView
-                    ? `${view.providerLabel} vs. ${comparisonView.providerLabel}`
-                    : `${view.providerLabel} ${view.label}`}
+                  {isMoverMode
+                    ? `${view.providerLabel} Biggest ${moverMode}`
+                    : comparisonView
+                      ? `${view.providerLabel} vs. ${comparisonView.providerLabel}`
+                      : `${view.providerLabel} ${view.label}`}
                 </h2>
                 <div className="board-notes">
-                  {comparisonView ? (
+                  {isMoverMode ? (
+                    <>
+                      <p>
+                        <strong>ADP change = previous − current.</strong> Positive means a
+                        player moved earlier (riser); negative means later (faller).
+                      </p>
+                      {!baselineLabel ? (
+                        <p className="board-warning">
+                          Insufficient data: at least two snapshots are needed to calculate changes.
+                        </p>
+                      ) : windowSnapshot.isPartialWindow ? (
+                        <p className="board-warning">
+                          <strong>Limited history:</strong> a full {moverWindowOption.label} is
+                          not available. Change since {baselineLabel} UTC (oldest available snapshot).
+                        </p>
+                      ) : (
+                        <p>
+                          Change since {baselineLabel} UTC, the closest snapshot at least{" "}
+                          {moverWindowOption.label} old.
+                        </p>
+                      )}
+                    </>
+                  ) : comparisonView ? (
                     <p>
                       <strong>Gap = B − A.</strong> Positive is value; negative is fade.
                       Color intensity scales to the largest absolute gap.
@@ -266,6 +365,8 @@ export default async function Home({ searchParams }: HomeProps) {
                 {selectedAverageViews.map((item) => <input key={item.sourceSlug} name="average" type="hidden" value={item.sourceSlug} />)}
                 {gapSort ? <input name="gapSort" type="hidden" value={gapSort} /> : null}
                 {averageSort ? <input name="averageSort" type="hidden" value="adp" /> : null}
+                {isMoverMode ? <input name="mode" type="hidden" value={moverMode} /> : null}
+                {isMoverMode ? <input name="window" type="hidden" value={moverWindow} /> : null}
                 {requestedPlayerId ? <input name="player" type="hidden" value={requestedPlayerId} /> : null}
                 {requestedGameLogPlayerId ? <input name="gameLog" type="hidden" value={requestedGameLogPlayerId} /> : null}
                 <label className="sr-only" htmlFor="adp-player-search">Search player</label>
@@ -296,8 +397,18 @@ export default async function Home({ searchParams }: HomeProps) {
                     <th scope="col">Team</th>
                     <th className="numeric" scope="col">2025 PPG</th>
                     <th className="numeric" scope="col">
-                      {view.providerLabel} {view.label} ADP
+                      {isMoverMode ? (
+                        "Current ADP"
+                      ) : (
+                        <>{view.providerLabel} {view.label} ADP</>
+                      )}
                     </th>
+                    {isMoverMode ? (
+                      <>
+                        <th className="numeric" scope="col">Previous ADP</th>
+                        <th className="numeric" scope="col">ADP Change</th>
+                      </>
+                    ) : null}
                     {comparisonView ? (
                       <>
                         <th className="numeric" scope="col">
@@ -395,6 +506,26 @@ export default async function Home({ searchParams }: HomeProps) {
                           <td className="metric-cell numeric">
                             {row.baseAdp?.toFixed(1) ?? "—"}
                           </td>
+                          {isMoverMode ? (
+                            <>
+                              <td className="metric-cell numeric">
+                                {row.previousAdp?.toFixed(1) ?? "—"}
+                              </td>
+                              <td className="numeric">
+                                {row.adpChange === null ? (
+                                  <span className="unavailable">—</span>
+                                ) : (
+                                  <span
+                                    className="gap-badge mover-badge"
+                                    style={getGapColor(row.adpChange, maximumMoverChange)}
+                                    title={`${row.adpChange > 0 ? "Riser" : "Faller"}: previous ADP minus current ADP`}
+                                  >
+                                    {row.adpChange > 0 ? "+" : ""}{row.adpChange.toFixed(1)}
+                                  </span>
+                                )}
+                              </td>
+                            </>
+                          ) : null}
                           {comparisonView ? (
                             <>
                               <td className="metric-cell numeric">
@@ -435,6 +566,7 @@ export default async function Home({ searchParams }: HomeProps) {
                               className="trend-cell"
                               colSpan={
                                 6 +
+                                (isMoverMode ? 2 : 0) +
                                 (comparisonView ? 2 : 0) +
                                 (averageViews.length >= 2 ? 1 : 0)
                               }
@@ -453,6 +585,7 @@ export default async function Home({ searchParams }: HomeProps) {
                               className="trend-cell"
                               colSpan={
                                 6 +
+                                (isMoverMode ? 2 : 0) +
                                 (comparisonView ? 2 : 0) +
                                 (averageViews.length >= 2 ? 1 : 0)
                               }

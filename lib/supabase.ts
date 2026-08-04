@@ -157,6 +157,117 @@ export async function getLatestAdpSnapshot(
   });
 }
 
+interface AdpSnapshotForWindowOptions extends LatestAdpOptions {
+  latestSnapshotAt: string;
+  windowMilliseconds: number;
+}
+
+export interface AdpWindowSnapshot {
+  rows: LatestAdpRow[];
+  baselineAt: string | null;
+  requestedSince: string;
+  isPartialWindow: boolean;
+}
+
+export async function getAdpSnapshotForWindow(
+  client: SupabaseClient,
+  {
+    season,
+    sourceSlug = "sleeper-half-ppr",
+    latestSnapshotAt,
+    windowMilliseconds,
+  }: AdpSnapshotForWindowOptions,
+): Promise<AdpWindowSnapshot> {
+  const requestedSince = new Date(
+    new Date(latestSnapshotAt).getTime() - windowMilliseconds,
+  ).toISOString();
+  const { data: source, error: sourceError } = await client
+    .from("adp_sources")
+    .select("id")
+    .eq("slug", sourceSlug)
+    .single();
+  throwDatabaseError(`Failed to load ADP source ${sourceSlug}`, sourceError);
+  if (!source) {
+    throw new Error(`ADP source not found: ${sourceSlug}`);
+  }
+
+  const { data: fullWindowSnapshot, error: fullWindowError } = await client
+    .from("adp_snapshots")
+    .select("snapshot_at")
+    .eq("source_id", source.id)
+    .eq("season", season)
+    .lte("snapshot_at", requestedSince)
+    .order("snapshot_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  throwDatabaseError("Failed to find an ADP window snapshot", fullWindowError);
+
+  let baseline = fullWindowSnapshot;
+  if (!baseline) {
+    const { data: oldestSnapshot, error: oldestError } = await client
+      .from("adp_snapshots")
+      .select("snapshot_at")
+      .eq("source_id", source.id)
+      .eq("season", season)
+      .order("snapshot_at", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    throwDatabaseError("Failed to find the oldest ADP snapshot", oldestError);
+    baseline = oldestSnapshot;
+  }
+
+  if (!baseline || baseline.snapshot_at === latestSnapshotAt) {
+    return {
+      rows: [],
+      baselineAt: null,
+      requestedSince,
+      isPartialWindow: true,
+    };
+  }
+
+  const { data, error } = await client
+    .from("adp_snapshots")
+    .select(
+      "adp,snapshot_at,players!inner(id,full_name,position,team,player_external_ids(provider_key,external_id))",
+    )
+    .eq("source_id", source.id)
+    .eq("season", season)
+    .eq("snapshot_at", baseline.snapshot_at)
+    .order("adp", { ascending: true });
+  throwDatabaseError("Failed to load the ADP window snapshot rows", error);
+
+  const rows = ((data ?? []) as unknown as JoinedSnapshotRow[]).map((row) => {
+    const player = Array.isArray(row.players) ? row.players[0] : row.players;
+    if (!player) {
+      throw new Error("ADP snapshot row is missing joined player metadata");
+    }
+    const externalIds = Array.isArray(player.player_external_ids)
+      ? player.player_external_ids
+      : player.player_external_ids
+        ? [player.player_external_ids]
+        : [];
+    const sleeperIdentity = externalIds.find(
+      (identity) => identity.provider_key === "sleeper",
+    );
+    return {
+      playerId: player.id,
+      sleeperPlayerId: sleeperIdentity?.external_id ?? null,
+      fullName: player.full_name,
+      position: player.position,
+      team: player.team,
+      adp: Number(row.adp),
+      snapshotAt: row.snapshot_at,
+    };
+  });
+
+  return {
+    rows,
+    baselineAt: baseline.snapshot_at,
+    requestedSince,
+    isPartialWindow: !fullWindowSnapshot,
+  };
+}
+
 export interface PlayerAdpHistoryPoint {
   adp: number;
   snapshotAt: string;

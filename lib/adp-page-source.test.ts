@@ -41,4 +41,21 @@ describe("ADP page source selection", () => {
     expect(page).toContain("Source: {view.attribution}");
     expect(page).not.toContain("Source: Sleeper {view.label}");
   });
+
+  it("wires platform-specific risers and fallers with explicit partial-history copy", () => {
+    const page = readFileSync(resolve(process.cwd(), "app/page.tsx"), "utf8");
+
+    expect(page).toContain("mode?: string | string[]");
+    expect(page).toContain("window?: string | string[]");
+    expect(page).toContain("resolveAdpMoverMode(params.mode)");
+    expect(page).toContain("resolveAdpMoverWindow(params.window)");
+    expect(page).toContain("getAdpSnapshotForWindow(client");
+    expect(page).toContain("sourceSlug: view.sourceSlug");
+    expect(page).toContain("buildAdpMovers(baseRows, windowSnapshot.rows, moverMode)");
+    expect(page).toContain("<AdpMoverControls");
+    expect(page).toContain("Limited history:");
+    expect(page).toContain("Change since");
+    expect(page).toContain("Previous ADP");
+    expect(page).toContain("ADP Change");
+  });
 });

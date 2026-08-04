@@ -56,4 +56,19 @@ describe("AdpNavigation", () => {
     );
     expect(markup).toContain('aria-current="true"');
   });
+
+  it("keeps the mover mode and window when the platform changes", () => {
+    const markup = renderToStaticMarkup(
+      <AdpNavigation
+        moverMode="fallers"
+        moverWindow="7d"
+        view={resolveAdpView("sleeper", "half_ppr")}
+      />,
+    );
+
+    expect(markup).toContain(
+      'href="/?provider=underdog&amp;format=half_ppr&amp;mode=fallers&amp;window=7d"',
+    );
+    expect(markup).not.toContain("Compare market");
+  });
 });
