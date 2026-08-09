@@ -3,12 +3,13 @@ import Link from "next/link";
 
 interface SiteHeaderProps {
   season: number;
-  activeTab?: "adp" | "stats";
+  activeTab?: "adp" | "stats" | "draft-boards";
 }
 
 export function SiteHeader({ season, activeTab = "adp" }: SiteHeaderProps) {
   const adpActive = activeTab === "adp";
   const statsActive = activeTab === "stats";
+  const draftBoardsActive = activeTab === "draft-boards";
 
   return (
     <>
@@ -49,6 +50,13 @@ export function SiteHeader({ season, activeTab = "adp" }: SiteHeaderProps) {
           href="/stats"
         >
           Stats
+        </Link>
+        <Link
+          aria-current={draftBoardsActive ? "page" : undefined}
+          className={`product-navigation-link${draftBoardsActive ? " active" : ""}`}
+          href="/draft-boards"
+        >
+          Draft Boards
         </Link>
       </nav>
     </>

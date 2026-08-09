@@ -6,7 +6,7 @@ import { useState } from "react";
 import {
   getPlayerInitials,
   getSleeperPlayerPhotoUrl,
-} from "@/lib/player-photo";
+} from "../../lib/player-photo";
 
 interface PlayerPhotoProps {
   playerId: string | null;

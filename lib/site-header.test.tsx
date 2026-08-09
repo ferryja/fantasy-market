@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { SiteHeader } from "../app/components/site-header";
 
 describe("SiteHeader", () => {
-  it("renders the Fantasy IQ masthead and ADP/Stats product tabs", () => {
+  it("renders the Fantasy IQ masthead and all primary product tabs", () => {
     const markup = renderToStaticMarkup(<SiteHeader season={2026} />);
 
     expect(markup).toContain('aria-label="Fantasy IQ home"');
@@ -15,10 +15,22 @@ describe("SiteHeader", () => {
     expect(markup).toContain('aria-label="Primary"');
     expect(markup).toContain('href="/"');
     expect(markup).toContain('href="/stats"');
+    expect(markup).toContain('href="/draft-boards"');
     expect(markup).toContain(">ADP</a>");
     expect(markup).toContain(">Stats</a>");
+    expect(markup).toContain(">Draft Boards</a>");
     expect(markup).toContain('aria-current="page"');
     expect(markup).not.toContain("channel-art");
+  });
+
+  it("marks Draft Boards active without marking the other tabs active", () => {
+    const markup = renderToStaticMarkup(
+      <SiteHeader season={2026} activeTab="draft-boards" />,
+    );
+
+    expect(markup).toMatch(/aria-current="page"[^>]*href="\/draft-boards"/);
+    expect(markup).not.toMatch(/aria-current="page"[^>]*href="\/stats"/);
+    expect(markup).not.toMatch(/aria-current="page"[^>]*href="\/"/);
   });
 
   it("marks Stats active without marking ADP active", () => {
