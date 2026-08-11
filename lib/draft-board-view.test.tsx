@@ -35,6 +35,21 @@ describe("DraftBoardControls", () => {
 });
 
 describe("DraftBoardGrid", () => {
+  it("fits all 12 draft slots to the desktop board width", () => {
+    const twelveTeamMarkup = renderToStaticMarkup(
+      <DraftBoardGrid leagueSize={12} rounds={buildDraftBoard(players, 12)} />,
+    );
+    const eightTeamMarkup = renderToStaticMarkup(
+      <DraftBoardGrid leagueSize={8} rounds={buildDraftBoard(players, 8)} />,
+    );
+
+    expect(twelveTeamMarkup).toContain(
+      'class="draft-board-table draft-board-table-fit"',
+    );
+    expect(eightTeamMarkup).toContain('class="draft-board-table"');
+    expect(eightTeamMarkup).not.toContain("draft-board-table-fit");
+  });
+
   it("renders draft-slot columns, direction arrows, pick labels, and position-coded player cards", () => {
     const markup = renderToStaticMarkup(
       <DraftBoardGrid leagueSize={8} rounds={buildDraftBoard(players, 8)} />,

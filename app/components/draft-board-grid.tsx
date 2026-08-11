@@ -29,7 +29,9 @@ export function DraftBoardGrid({
 
   return (
     <div className="draft-board-scroll">
-      <table className="draft-board-table">
+      <table
+        className={`draft-board-table${leagueSize === 12 ? " draft-board-table-fit" : ""}`}
+      >
         <caption className="sr-only">
           Snake draft board with one column per draft slot and one row per round
         </caption>

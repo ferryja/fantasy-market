@@ -521,6 +521,21 @@ h1 {
 .draft-empty-slot { display: block; min-height: 62px; border: 1px dashed rgba(69, 94, 115, 0.2); border-radius: 3px; }
 .draft-board-source { line-height: 1.6; }
 
+@media (min-width: 1001px) {
+  .draft-board-table-fit { width: 100%; min-width: 0; }
+  .draft-board-table-fit thead th:not(.draft-round-corner),
+  .draft-board-table-fit tbody td { width: auto; min-width: 0; }
+  .draft-board-table-fit .draft-player-card { padding-right: 33px; padding-left: 6px; }
+  .draft-board-table-fit .draft-player-card strong { font-size: clamp(9px, 0.7vw, 11px); }
+  .draft-board-table-fit .draft-player-meta { font-size: 7px; }
+  .draft-board-table-fit .draft-player-card .player-photo { width: 30px; height: 38px; }
+}
+
+@media (min-width: 1001px) and (max-width: 1279px) {
+  .draft-board-table-fit .draft-player-card { padding-right: 5px; }
+  .draft-board-table-fit .draft-player-card .player-photo { display: none; }
+}
+
 .player-actions { display: grid; justify-items: start; gap: 4px; }
 .player-search { display: flex; align-items: center; gap: 6px; }
 .player-search input[type="search"] { width: 170px; min-height: 32px; border: 1px solid #294158; padding: 6px 9px; background: #07121c; color: var(--ice); font: 600 11px var(--font-mono), monospace; }
