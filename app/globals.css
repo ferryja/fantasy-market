@@ -590,7 +590,8 @@ h1 {
 .stats-sort-link { display: block; color: inherit; text-decoration: none; }
 .stats-sort-link:hover,
 .stats-sort-link.active { color: var(--blue-bright); }
-.selected-game-log { margin: 18px 22px 0; }
+.inline-game-log-row > td { border-top: 1px solid #2b4358; padding: 10px; background: #06101a; }
+.inline-game-log-row .game-log-panel { min-width: 1540px; }
 .game-log-close-row { display: flex; justify-content: flex-end; margin-bottom: 5px; }
 .game-log-close-row a { color: var(--blue-bright); font: 600 9px var(--font-mono), monospace; text-transform: uppercase; }
 .game-log-panel { border: 1px solid #1a3348; padding: 14px; background: #07121c; }
@@ -644,7 +645,7 @@ h1 {
   .player-search input[type="search"] { width: min(100%, 220px); }
   .board-meta { display: block; margin-top: 7px; }
   .stats-table-scroll { border-right: 0; border-left: 0; }
-  .selected-game-log { margin: 14px 0 0; }
+  .inline-game-log-row > td { padding: 8px 0; }
   .game-log-close-row { padding: 0 15px; }
   .game-log-panel { border-right: 0; border-left: 0; padding: 14px 15px; }
   .game-log-heading { display: block; }

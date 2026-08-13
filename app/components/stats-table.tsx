@@ -1,7 +1,10 @@
 import Link from "next/link";
+import { Fragment } from "react";
 
+import { PlayerGameLog } from "./player-game-log";
 import { getSeasonStatColor, getSeasonStatLabel } from "../../lib/season-stat-color";
 import type {
+  PlayerGameStat,
   PlayerSeasonStat,
   StatsSortDirection,
   StatsSortKey,
@@ -61,11 +64,15 @@ export function StatsTable({
   sort,
   direction,
   searchQuery,
+  selectedPlayerId,
+  selectedGameLog = [],
 }: {
   rows: PlayerSeasonStat[];
   sort: StatsSortKey;
   direction: StatsSortDirection;
   searchQuery?: string;
+  selectedPlayerId?: string;
+  selectedGameLog?: PlayerGameStat[];
 }) {
   const searchSuffix = searchQuery ? `&q=${encodeURIComponent(searchQuery)}` : "";
   return (
@@ -98,41 +105,65 @@ export function StatsTable({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
-            <tr key={row.playerId}>
-              <th scope="row">
-                <span className="stats-player-name">{row.fullName}</span>
-                <Link
-                  className="trend-link"
-                  href={`/stats?sort=${sort}&dir=${direction}${searchSuffix}&player=${encodeURIComponent(row.playerId)}`}
-                  scroll={false}
-                >
-                  View Game Log
-                </Link>
-              </th>
-              <td>
-                <span className={`position-badge position-${row.position.toLowerCase()}`}>
-                  {row.position}{row.positionSeasonRank}
-                </span>
-              </td>
-              <td className="team-cell">{row.recentTeam ?? "FA"}</td>
-              {sortColumns.map((column) => {
-                const label = getSeasonStatLabel(row, column.key);
-                return (
-                  <td className="numeric" key={column.key}>
-                    <span
-                      className={label === "not graded" ? "stat-value" : "stat-grade"}
-                      style={getSeasonStatColor(row, column.key)}
-                      title={label === "not graded" ? undefined : `${label}; position-aware season rate`}
+          {rows.map((row) => {
+            const isSelected = row.playerId === selectedPlayerId;
+            return (
+              <Fragment key={row.playerId}>
+                <tr>
+                  <th scope="row">
+                    <span className="stats-player-name">{row.fullName}</span>
+                    <Link
+                      aria-expanded={isSelected}
+                      className="trend-link"
+                      href={`/stats?sort=${sort}&dir=${direction}${searchSuffix}&player=${encodeURIComponent(row.playerId)}`}
+                      scroll={false}
                     >
-                      {value(row, column.key)}
+                      {isSelected ? "Game Log Open" : "View Game Log"}
+                    </Link>
+                  </th>
+                  <td>
+                    <span className={`position-badge position-${row.position.toLowerCase()}`}>
+                      {row.position}{row.positionSeasonRank}
                     </span>
                   </td>
-                );
-              })}
-              <td className="numeric">—</td>
-            </tr>
-          ))}
+                  <td className="team-cell">{row.recentTeam ?? "FA"}</td>
+                  {sortColumns.map((column) => {
+                    const label = getSeasonStatLabel(row, column.key);
+                    return (
+                      <td className="numeric" key={column.key}>
+                        <span
+                          className={label === "not graded" ? "stat-value" : "stat-grade"}
+                          style={getSeasonStatColor(row, column.key)}
+                          title={label === "not graded" ? undefined : `${label}; position-aware season rate`}
+                        >
+                          {value(row, column.key)}
+                        </span>
+                      </td>
+                    );
+                  })}
+                  <td className="numeric">—</td>
+                </tr>
+                {isSelected ? (
+                  <tr className="inline-game-log-row">
+                    <td colSpan={sortColumns.length + 4}>
+                      <div className="game-log-close-row">
+                        <Link
+                          href={`/stats?sort=${sort}&dir=${direction}${searchSuffix}`}
+                          scroll={false}
+                        >
+                          Close game log
+                        </Link>
+                      </div>
+                      <PlayerGameLog
+                        games={selectedGameLog}
+                        playerName={row.fullName}
+                      />
+                    </td>
+                  </tr>
+                ) : null}
+              </Fragment>
+            );
+          })}
         </tbody>
       </table>
     </div>

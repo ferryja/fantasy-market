@@ -49,6 +49,35 @@ const gameRow: PlayerGameStat = {
 };
 
 describe("StatsTable", () => {
+  it("renders the selected player's game log directly after their season row", () => {
+    const nextPlayer = {
+      ...seasonRow,
+      playerId: "player-b",
+      fullName: "Beta Receiver",
+      position: "WR",
+    };
+    const markup = renderToStaticMarkup(
+      <StatsTable
+        rows={[seasonRow, nextPlayer]}
+        sort="fantasyPointsPpr"
+        direction="desc"
+        selectedPlayerId="player-a"
+        selectedGameLog={[gameRow]}
+      />,
+    );
+
+    const playerIndex = markup.indexOf("Alpha Runner");
+    const gameLogIndex = markup.indexOf("inline-game-log-row");
+    const nextPlayerIndex = markup.indexOf("Beta Receiver");
+
+    expect(playerIndex).toBeGreaterThan(-1);
+    expect(gameLogIndex).toBeGreaterThan(playerIndex);
+    expect(nextPlayerIndex).toBeGreaterThan(gameLogIndex);
+    expect(markup).toContain("Alpha Runner · 2025 Game Log");
+    expect(markup).toContain("Close game log");
+    expect(markup).toContain('colSpan="21"');
+  });
+
   it("renders exact season metrics, sortable links, a game-log action, and unavailable YPRR", () => {
     const markup = renderToStaticMarkup(
       <StatsTable

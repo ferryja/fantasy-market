@@ -1,7 +1,5 @@
-import Link from "next/link";
 import { connection } from "next/server";
 
-import { PlayerGameLog } from "@/app/components/player-game-log";
 import { SiteHeader } from "@/app/components/site-header";
 import { StatsTable } from "@/app/components/stats-table";
 import { filterPlayersByName } from "@/lib/player-search";
@@ -75,17 +73,6 @@ export default async function StatsPage({ searchParams }: StatsPageProps) {
           </div>
         </section>
 
-        {selectedPlayer ? (
-          <section aria-label={`${selectedPlayer.fullName} 2025 game log`} className="selected-game-log">
-            <div className="game-log-close-row">
-              <Link href={`/stats?sort=${sort}&dir=${direction}${searchQuery ? `&q=${encodeURIComponent(searchQuery)}` : ""}`} scroll={false}>
-                Close game log
-              </Link>
-            </div>
-            <PlayerGameLog games={gameLog} playerName={selectedPlayer.fullName} />
-          </section>
-        ) : null}
-
         <section aria-labelledby="season-stats-heading" className="board-section stats-board-section">
           <div className="board-heading stats-board-heading">
             <div>
@@ -119,6 +106,8 @@ export default async function StatsPage({ searchParams }: StatsPageProps) {
               direction={direction}
               rows={seasonRows}
               searchQuery={searchQuery}
+              selectedGameLog={gameLog}
+              selectedPlayerId={selectedPlayer?.playerId}
               sort={sort}
             />
           )}

@@ -30,12 +30,12 @@ describe("Stats product source", () => {
     expect(gameLogIndex - trendIndex).toBeLessThan(1_500);
   });
 
-  it("renders the selected game log before the season table", () => {
+  it("passes the selected game log into the season table for inline rendering", () => {
     const page = source("app/stats/page.tsx");
 
-    expect(page.indexOf("selected-game-log")).toBeLessThan(
-      page.indexOf("stats-board-section"),
-    );
+    expect(page).not.toContain('className="selected-game-log"');
+    expect(page).toContain("selectedPlayerId={selectedPlayer?.playerId}");
+    expect(page).toContain("selectedGameLog={gameLog}");
   });
 
   it("contains mobile containment for stats intro copy", () => {
