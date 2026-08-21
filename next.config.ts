@@ -8,6 +8,11 @@ const nextConfig: NextConfig = {
         hostname: "sleepercdn.com",
         pathname: "/content/nfl/players/**",
       },
+      {
+        protocol: "https",
+        hostname: "a.espncdn.com",
+        pathname: "/i/teamlogos/nfl/500/**",
+      },
     ],
   },
 };
