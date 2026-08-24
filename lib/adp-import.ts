@@ -181,11 +181,21 @@ export function resolveUnderdogAdpEntries(
           `${normalizeIdentityPart(entry.fullName)}:${entry.position}`,
         ) ?? [];
       if (matches.length > 1) {
-        throw new Error(
-          `Underdog player ${entry.fullName} has multiple canonical matches at ${entry.position}`,
+        const nflverseMatches = matches.filter((match) =>
+          match.externalIds.some(
+            (identity) => identity.provider === "nflverse-gsis",
+          ),
         );
+        if (nflverseMatches.length === 1) {
+          canonicalPlayer = nflverseMatches[0];
+        } else {
+          throw new Error(
+            `Underdog player ${entry.fullName} has multiple canonical matches at ${entry.position}`,
+          );
+        }
+      } else {
+        canonicalPlayer = matches[0];
       }
-      canonicalPlayer = matches[0];
       const existingUnderdogIdentity = canonicalPlayer?.externalIds.find(
         (candidate) => candidate.provider === "underdog",
       );

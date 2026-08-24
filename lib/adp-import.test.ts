@@ -504,6 +504,48 @@ describe("resolveUnderdogAdpEntries", () => {
     ]);
   });
 
+  it("prefers the nflverse-backed canonical player when duplicate provider records exist", () => {
+    const duplicateCanonicalPlayers = [
+      {
+        id: "canonical-nflverse",
+        firstName: "Xavier",
+        lastName: "Hutchinson",
+        fullName: "Xavier Hutchinson",
+        position: "WR",
+        team: "HOU",
+        externalIds: [
+          { provider: "nflverse-gsis", externalId: "00-0038618" },
+        ],
+      },
+      {
+        id: "canonical-sleeper",
+        firstName: "Xavier",
+        lastName: "Hutchinson",
+        fullName: "Xavier Hutchinson",
+        position: "WR",
+        team: "HOU",
+        externalIds: [{ provider: "sleeper", externalId: "10218" }],
+      },
+    ];
+    const entry: UnderdogAdpEntry = {
+      underdogPlayerId: "underdog-xavier",
+      firstName: "Xavier",
+      lastName: "Hutchinson",
+      fullName: "Xavier Hutchinson",
+      position: "WR",
+      team: "HOU",
+      adp: 214.2,
+      season: 2026,
+      scoringFormat: "half_ppr",
+      sourceUpdatedAt: null,
+    };
+
+    expect(
+      resolveUnderdogAdpEntries([entry], duplicateCanonicalPlayers)[0]
+        .providerPlayer.canonicalPlayerId,
+    ).toBe("canonical-nflverse");
+  });
+
   it("rejects ambiguous name and position matches", () => {
     const duplicate = {
       id: "player-1",

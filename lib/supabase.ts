@@ -494,18 +494,20 @@ export function createSupabaseAdpRepository(
         position: player.position,
         team: player.team,
       }));
-      const { data, error } = await client.rpc("upsert_players_for_provider", {
-        p_provider: provider,
-        p_players: rows,
-      });
-
-      throwDatabaseError("Failed to upsert players", error);
-      return new Map(
-        (data ?? []).map((row: { external_id: unknown; player_id: unknown }) => [
-          String(row.external_id),
-          String(row.player_id),
-        ]),
-      );
+      const playerIds = new Map<string, string>();
+      const chunkSize = 500;
+      for (let index = 0; index < rows.length; index += chunkSize) {
+        const chunk = rows.slice(index, index + chunkSize);
+        const { data, error } = await client.rpc("upsert_players_for_provider", {
+          p_provider: provider,
+          p_players: chunk,
+        });
+        throwDatabaseError("Failed to upsert players", error);
+        for (const row of data ?? []) {
+          playerIds.set(String(row.external_id), String(row.player_id));
+        }
+      }
+      return playerIds;
     },
 
     async getSourceId(slug: string) {

@@ -303,6 +303,37 @@ describe("createSupabaseAdpRepository", () => {
     expect(client.from).toHaveBeenCalledWith("players");
   });
 
+  it("chunks provider upserts so Supabase returns every player id", async () => {
+    const rpc = vi.fn().mockImplementation(
+      async (_name: string, args: { p_players: Array<{ external_id: string }> }) => ({
+        data: args.p_players.map((player) => ({
+          external_id: player.external_id,
+          player_id: `canonical-${player.external_id}`,
+        })),
+        error: null,
+      }),
+    );
+    const client = { rpc } as unknown as SupabaseClient;
+    const repository = createSupabaseAdpRepository(client);
+    const players: ProviderPlayer[] = Array.from({ length: 1001 }, (_, index) => ({
+      externalId: String(index),
+      firstName: "Player",
+      lastName: String(index),
+      fullName: `Player ${index}`,
+      position: "WR",
+      team: null,
+    }));
+
+    const result = await repository.upsertPlayers("sleeper", players);
+
+    expect(rpc).toHaveBeenCalledTimes(3);
+    expect(
+      rpc.mock.calls.map(([, args]) => args.p_players.length),
+    ).toEqual([500, 500, 1]);
+    expect(result.size).toBe(1001);
+    expect(result.get("1000")).toBe("canonical-1000");
+  });
+
   it("resolves provider identities through the canonical player RPC", async () => {
     const rpc = vi.fn().mockResolvedValue({
       data: [{ external_id: "9509", player_id: "player-uuid-1" }],
