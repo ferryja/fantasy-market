@@ -594,6 +594,133 @@ h1 {
 .inline-game-log-row .game-log-panel { min-width: 1540px; }
 .game-log-close-row { display: flex; justify-content: flex-end; margin-bottom: 5px; }
 .game-log-close-row a { color: var(--blue-bright); font: 600 9px var(--font-mono), monospace; text-transform: uppercase; }
+.weekly-production-chart {
+  min-width: 1540px;
+  margin-bottom: 12px;
+  border: 1px solid #1a4664;
+  padding: 18px 20px 14px;
+  background: radial-gradient(circle at 82% 0, #0b3350 0, #081a2b 28%, #06121e 72%);
+  box-shadow: 0 18px 50px #0005;
+}
+.weekly-production-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+  border-bottom: 1px solid #1b4966;
+  padding-bottom: 14px;
+}
+.weekly-production-heading h3 {
+  margin: 3px 0 0;
+  color: var(--ice);
+  font: italic 800 25px/1 var(--font-display), sans-serif;
+  text-transform: uppercase;
+}
+.weekly-production-heading p {
+  margin: 7px 0 0;
+  color: #7891a6;
+  font: 600 9px var(--font-mono), monospace;
+  text-transform: uppercase;
+}
+.weekly-production-summary { display: flex; gap: 10px; margin: 0; }
+.weekly-production-summary > div {
+  min-width: 138px;
+  border: 1px solid #1c4f6e;
+  padding: 9px 12px;
+  background: #071726;
+}
+.weekly-production-summary dt {
+  color: #718ba0;
+  font: 600 8px var(--font-mono), monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.weekly-production-summary dd {
+  margin: 4px 0 0;
+  color: var(--ice);
+  font: 800 20px var(--font-mono), monospace;
+}
+.weekly-production-scroll { overflow-x: auto; }
+.weekly-production-plot {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  min-width: 1320px;
+  height: 390px;
+  border-bottom: 1px solid #1b4a67;
+  padding: 28px 0 0;
+}
+.weekly-production-average-line {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 2;
+  border-top: 1px dashed #ffffff80;
+  pointer-events: none;
+}
+.weekly-production-average-line span {
+  position: absolute;
+  top: -21px;
+  left: 0;
+  padding: 3px 6px;
+  background: #071726;
+  color: var(--ice);
+  font: 700 9px var(--font-mono), monospace;
+}
+.weekly-production-week {
+  display: grid;
+  grid-template-rows: 26px minmax(0, 1fr) 30px;
+  flex: 1;
+  min-width: 54px;
+  height: 100%;
+  align-items: end;
+  text-align: center;
+}
+.weekly-production-value {
+  color: #d9e8f4;
+  font: 700 10px var(--font-mono), monospace;
+}
+.weekly-production-bar {
+  width: 100%;
+  height: var(--bar-height);
+  min-height: 0;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(#31dfff, #058db5);
+  box-shadow: 0 0 18px #22cffa38;
+}
+.weekly-production-bar.below-average {
+  background: linear-gradient(#ffb62d, #d87908);
+  box-shadow: none;
+}
+.weekly-production-bar.no-game {
+  height: 3px;
+  background: #2a465d;
+  box-shadow: none;
+}
+.weekly-production-week-label {
+  padding-top: 10px;
+  color: #738ba0;
+  font: 700 9px var(--font-mono), monospace;
+}
+.weekly-production-legend {
+  display: flex;
+  gap: 22px;
+  padding-top: 10px;
+  color: #7891a6;
+  font: 600 8px var(--font-mono), monospace;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.weekly-production-legend i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  background: #31dfff;
+}
+.weekly-production-legend i.below-average { background: #ffad21; }
+.weekly-production-legend i.no-game { background: #2a465d; }
 .game-log-panel { border: 1px solid #1a3348; padding: 14px; background: #07121c; }
 .game-log-heading { display: flex; align-items: end; justify-content: space-between; gap: 18px; margin-bottom: 12px; }
 .game-log-heading h3 { margin: 2px 0 0; font: italic 800 21px var(--font-display), sans-serif; text-transform: uppercase; }

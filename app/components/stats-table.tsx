@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Fragment } from "react";
 
 import { PlayerGameLog } from "./player-game-log";
+import { WeeklyProductionChart } from "./weekly-production-chart";
 import { getSeasonStatColor, getSeasonStatLabel } from "../../lib/season-stat-color";
 import type {
   PlayerGameStat,
@@ -154,6 +155,10 @@ export function StatsTable({
                           Close game log
                         </Link>
                       </div>
+                      <WeeklyProductionChart
+                        games={selectedGameLog}
+                        playerName={row.fullName}
+                      />
                       <PlayerGameLog
                         games={selectedGameLog}
                         playerName={row.fullName}

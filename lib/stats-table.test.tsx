@@ -67,12 +67,21 @@ describe("StatsTable", () => {
     );
 
     const playerIndex = markup.indexOf("Alpha Runner");
+    const chartIndex = markup.indexOf("weekly-production-chart");
     const gameLogIndex = markup.indexOf("inline-game-log-row");
+    const detailsIndex = markup.indexOf("Alpha Runner · 2025 Game Log");
     const nextPlayerIndex = markup.indexOf("Beta Receiver");
 
     expect(playerIndex).toBeGreaterThan(-1);
+    expect(chartIndex).toBeGreaterThan(playerIndex);
     expect(gameLogIndex).toBeGreaterThan(playerIndex);
+    expect(detailsIndex).toBeGreaterThan(chartIndex);
     expect(nextPlayerIndex).toBeGreaterThan(gameLogIndex);
+    expect(markup).toContain("Week-by-Week PPR Production");
+    expect(markup).toContain("Season average");
+    expect(markup).toContain("Best week");
+    expect(markup).toContain("20+ point weeks");
+    expect(markup).toContain('aria-label="Week 18: no recorded game"');
     expect(markup).toContain("Alpha Runner · 2025 Game Log");
     expect(markup).toContain("Close game log");
     expect(markup).toContain('colSpan="21"');
