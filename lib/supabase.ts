@@ -314,6 +314,10 @@ interface PlayerGameLogOptions extends StatsQueryOptions {
   playerId: string;
 }
 
+interface TeamByeWeekOptions extends StatsQueryOptions {
+  team: string;
+}
+
 type StatsDatabaseRow = Record<string, unknown> & {
   players: unknown;
 };
@@ -324,6 +328,21 @@ function joinedStatsPlayer(value: unknown): Record<string, unknown> {
     throw new Error("Player stats row is missing joined player metadata");
   }
   return player as Record<string, unknown>;
+}
+
+function joinedExternalId(
+  player: Record<string, unknown>,
+  provider: string,
+): string | null {
+  const value = player.player_external_ids;
+  const identities = Array.isArray(value) ? value : value ? [value] : [];
+  const identity = identities.find(
+    (candidate) =>
+      typeof candidate === "object" &&
+      candidate !== null &&
+      (candidate as Record<string, unknown>).provider_key === provider,
+  ) as Record<string, unknown> | undefined;
+  return identity ? String(identity.external_id) : null;
 }
 
 function databaseNumber(value: unknown): number {
@@ -338,6 +357,7 @@ function mapSeasonStatsRow(row: StatsDatabaseRow): PlayerSeasonStat {
   const player = joinedStatsPlayer(row.players);
   return {
     playerId: String(row.player_id),
+    sleeperPlayerId: joinedExternalId(player, "sleeper"),
     fullName: String(player.full_name),
     position: String(player.position) as FantasyPosition,
     season: databaseNumber(row.season),
@@ -375,11 +395,34 @@ export async function getPlayerSeasonStats(
 ): Promise<PlayerSeasonStat[]> {
   const { data, error } = await client
     .from("player_season_stats")
-    .select("*,players!inner(id,full_name,position)")
+    .select(
+      "*,players!inner(id,full_name,position,player_external_ids(provider_key,external_id))",
+    )
     .eq("season", season)
     .eq("season_type", "REG");
   throwDatabaseError("Failed to load player season stats", error);
   return ((data ?? []) as unknown as StatsDatabaseRow[]).map(mapSeasonStatsRow);
+}
+
+export async function getTeamByeWeek(
+  client: SupabaseClient,
+  { season, team }: TeamByeWeekOptions,
+): Promise<number | null> {
+  const { data, error } = await client
+    .from("player_game_stats")
+    .select("week")
+    .eq("season", season)
+    .eq("season_type", "REG")
+    .eq("team", team);
+  throwDatabaseError("Failed to load team schedule weeks", error);
+
+  const playedWeeks = new Set(
+    ((data ?? []) as Array<{ week: number | string }>).map((row) => Number(row.week)),
+  );
+  const missingWeeks = Array.from({ length: 18 }, (_, index) => index + 1).filter(
+    (week) => !playedWeeks.has(week),
+  );
+  return missingWeeks.length === 1 ? missingWeeks[0] : null;
 }
 
 export async function getPlayerGameLog(

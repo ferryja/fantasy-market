@@ -17,6 +17,9 @@ const player = {
   id: "player-a",
   full_name: "Alpha Runner",
   position: "RB",
+  player_external_ids: [
+    { provider_key: "sleeper", external_id: "sleeper-a" },
+  ],
 };
 
 const seasonRow = {
@@ -76,11 +79,35 @@ describe("player stats queries", () => {
         playerId: "player-a",
         fullName: "Alpha Runner",
         position: "RB",
+        sleeperPlayerId: "sleeper-a",
         carryShare: 0.4,
         fantasyPointsPpr: 17,
         yardsPerRouteRun: null,
       }),
     ]);
+  });
+
+  it("identifies a team's bye only when exactly one regular-season week is absent", async () => {
+    const weekRows = Array.from({ length: 18 }, (_, index) => ({ week: index + 1 }))
+      .filter((row) => row.week !== 5);
+    const query = queryWith(weekRows);
+    const client = { from: vi.fn(() => query) } as unknown as SupabaseClient;
+
+    const { getTeamByeWeek } = await import("./supabase");
+    await expect(
+      getTeamByeWeek(client, { season: 2025, team: "A" }),
+    ).resolves.toBe(5);
+    expect(query.eq).toHaveBeenCalledWith("team", "A");
+  });
+
+  it("does not guess a bye week from an incomplete team schedule", async () => {
+    const query = queryWith([{ week: 1 }, { week: 2 }]);
+    const client = { from: vi.fn(() => query) } as unknown as SupabaseClient;
+
+    const { getTeamByeWeek } = await import("./supabase");
+    await expect(
+      getTeamByeWeek(client, { season: 2025, team: "A" }),
+    ).resolves.toBeNull();
   });
 
   it("loads an ordered player game log with the nflverse identity", async () => {

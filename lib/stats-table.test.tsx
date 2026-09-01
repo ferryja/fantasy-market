@@ -7,6 +7,7 @@ import type { PlayerGameStat, PlayerSeasonStat } from "./player-stats";
 
 const seasonRow: PlayerSeasonStat = {
   playerId: "player-a",
+  sleeperPlayerId: "sleeper-a",
   fullName: "Alpha Runner",
   position: "RB",
   season: 2025,
@@ -63,6 +64,7 @@ describe("StatsTable", () => {
         direction="desc"
         selectedPlayerId="player-a"
         selectedGameLog={[gameRow]}
+        selectedByeWeek={2}
       />,
     );
 
@@ -77,10 +79,17 @@ describe("StatsTable", () => {
     expect(gameLogIndex).toBeGreaterThan(playerIndex);
     expect(detailsIndex).toBeGreaterThan(chartIndex);
     expect(nextPlayerIndex).toBeGreaterThan(gameLogIndex);
+    expect(markup).toContain("weekly-production-player-panel");
+    expect(markup).toContain("weekly-production-chart-content");
+    expect(markup).toContain(
+      'src="https://sleepercdn.com/content/nfl/players/sleeper-a.jpg"',
+    );
     expect(markup).toContain("Week-by-Week PPR Production");
     expect(markup).toContain("Season average");
     expect(markup).toContain("Best week");
     expect(markup).toContain("20+ point weeks");
+    expect(markup).toContain('aria-label="Week 2: bye week"');
+    expect(markup).toContain(">BYE</span>");
     expect(markup).toContain('aria-label="Week 18: no recorded game"');
     expect(markup).toContain("Alpha Runner · 2025 Game Log");
     expect(markup).toContain("Close game log");

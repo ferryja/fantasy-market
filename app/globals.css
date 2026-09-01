@@ -595,12 +595,106 @@ h1 {
 .game-log-close-row { display: flex; justify-content: flex-end; margin-bottom: 5px; }
 .game-log-close-row a { color: var(--blue-bright); font: 600 9px var(--font-mono), monospace; text-transform: uppercase; }
 .weekly-production-chart {
+  display: grid;
+  grid-template-columns: 350px minmax(0, 1fr);
   min-width: 1540px;
+  min-height: 540px;
   margin-bottom: 12px;
+  overflow: hidden;
   border: 1px solid #1a4664;
-  padding: 18px 20px 14px;
   background: radial-gradient(circle at 82% 0, #0b3350 0, #081a2b 28%, #06121e 72%);
   box-shadow: 0 18px 50px #0005;
+}
+.weekly-production-player-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border-right: 1px solid #14729b;
+  padding: 20px 22px 0;
+  background: linear-gradient(150deg, #073452 0, #071a2b 48%, #030c16 100%);
+}
+.weekly-production-player-panel::after {
+  position: absolute;
+  right: 22px;
+  bottom: 72px;
+  left: 22px;
+  height: 2px;
+  background: var(--blue-bright);
+  content: "";
+}
+.weekly-production-brand {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ice);
+  font: italic 800 17px var(--font-display), sans-serif;
+  text-transform: uppercase;
+}
+.weekly-production-brand > span {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 2px solid var(--blue-bright);
+  border-radius: 50%;
+  color: var(--blue-bright);
+  font-size: 14px;
+  box-shadow: 0 0 18px #22cffa42;
+}
+.weekly-production-photo-frame {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 390px;
+  align-items: end;
+  justify-content: center;
+}
+.weekly-production-player-photo {
+  width: 115%;
+  height: auto;
+  max-height: 430px;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 14px 20px #000a);
+}
+.weekly-production-player-fallback {
+  display: grid;
+  width: 210px;
+  height: 210px;
+  margin: auto;
+  place-items: center;
+  border: 2px solid #1b5a7c;
+  border-radius: 50%;
+  color: #4cbcdf;
+  font: italic 800 62px var(--font-display), sans-serif;
+}
+.weekly-production-player-identity {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 72px;
+  color: var(--ice);
+  font: 700 12px var(--font-mono), monospace;
+}
+.weekly-production-player-identity span,
+.weekly-production-player-identity b {
+  border: 1px solid #1d698d;
+  padding: 7px 12px;
+}
+.weekly-production-player-identity b {
+  border-color: var(--amber);
+  background: var(--amber);
+  color: #07111d;
+}
+.weekly-production-chart-content {
+  min-width: 0;
+  padding: 18px 20px 14px;
 }
 .weekly-production-heading {
   display: flex;
@@ -613,13 +707,14 @@ h1 {
 .weekly-production-heading h3 {
   margin: 3px 0 0;
   color: var(--ice);
-  font: italic 800 25px/1 var(--font-display), sans-serif;
+  font: italic 800 40px/0.95 var(--font-display), sans-serif;
   text-transform: uppercase;
 }
 .weekly-production-heading p {
   margin: 7px 0 0;
-  color: #7891a6;
-  font: 600 9px var(--font-mono), monospace;
+  color: var(--blue-bright);
+  font: 700 10px var(--font-mono), monospace;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 .weekly-production-summary { display: flex; gap: 10px; margin: 0; }
@@ -693,6 +788,11 @@ h1 {
   background: linear-gradient(#ffb62d, #d87908);
   box-shadow: none;
 }
+.weekly-production-bar.bye {
+  height: 3px;
+  background: #7c65cc;
+  box-shadow: none;
+}
 .weekly-production-bar.no-game {
   height: 3px;
   background: #2a465d;
@@ -720,6 +820,7 @@ h1 {
   background: #31dfff;
 }
 .weekly-production-legend i.below-average { background: #ffad21; }
+.weekly-production-legend i.bye { background: #7c65cc; }
 .weekly-production-legend i.no-game { background: #2a465d; }
 .game-log-panel { border: 1px solid #1a3348; padding: 14px; background: #07121c; }
 .game-log-heading { display: flex; align-items: end; justify-content: space-between; gap: 18px; margin-bottom: 12px; }

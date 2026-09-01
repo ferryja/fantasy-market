@@ -67,6 +67,7 @@ export function StatsTable({
   searchQuery,
   selectedPlayerId,
   selectedGameLog = [],
+  selectedByeWeek = null,
 }: {
   rows: PlayerSeasonStat[];
   sort: StatsSortKey;
@@ -74,6 +75,7 @@ export function StatsTable({
   searchQuery?: string;
   selectedPlayerId?: string;
   selectedGameLog?: PlayerGameStat[];
+  selectedByeWeek?: number | null;
 }) {
   const searchSuffix = searchQuery ? `&q=${encodeURIComponent(searchQuery)}` : "";
   return (
@@ -156,8 +158,12 @@ export function StatsTable({
                         </Link>
                       </div>
                       <WeeklyProductionChart
+                        byeWeek={selectedByeWeek}
                         games={selectedGameLog}
                         playerName={row.fullName}
+                        position={row.position}
+                        sleeperPlayerId={row.sleeperPlayerId}
+                        team={row.recentTeam}
                       />
                       <PlayerGameLog
                         games={selectedGameLog}

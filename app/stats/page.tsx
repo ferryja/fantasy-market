@@ -12,6 +12,7 @@ import {
   createSupabaseServerClient,
   getPlayerGameLog,
   getPlayerSeasonStats,
+  getTeamByeWeek,
 } from "@/lib/supabase";
 
 const STATS_SEASON = 2025;
@@ -52,6 +53,14 @@ export default async function StatsPage({ searchParams }: StatsPageProps) {
         playerId: selectedPlayer.playerId,
       })
     : [];
+  const selectedTeams = new Set(gameLog.map((game) => game.team));
+  const byeWeek =
+    selectedTeams.size === 1
+      ? await getTeamByeWeek(client, {
+          season: STATS_SEASON,
+          team: [...selectedTeams][0],
+        })
+      : null;
 
   return (
     <main className="app-shell stats-app-shell">
@@ -106,6 +115,7 @@ export default async function StatsPage({ searchParams }: StatsPageProps) {
               direction={direction}
               rows={seasonRows}
               searchQuery={searchQuery}
+              selectedByeWeek={byeWeek}
               selectedGameLog={gameLog}
               selectedPlayerId={selectedPlayer?.playerId}
               sort={sort}

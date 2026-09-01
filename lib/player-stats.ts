@@ -55,6 +55,7 @@ interface EnrichmentInputs {
 
 export interface PlayerSeasonStat {
   playerId: string;
+  sleeperPlayerId?: string | null;
   fullName: string;
   position: FantasyPosition;
   season: number;
