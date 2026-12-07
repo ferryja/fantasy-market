@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { MyRankings } from "../app/components/my-rankings";
+import { CsvImportPreview, MyRankings } from "../app/components/my-rankings";
 import { DEFAULT_RANKING_TIERS } from "./rankings";
 import type { TradePlayerInput } from "./trade-value";
 
@@ -15,6 +15,27 @@ const players: TradePlayerInput[] = [{
 }];
 
 describe("MyRankings", () => {
+  it("shows skipped-player warnings without disabling confirmation", () => {
+    const markup = renderToStaticMarkup(
+      <CsvImportPreview
+        onCancel={() => undefined}
+        onConfirm={() => undefined}
+        preview={{
+          matchedCount: 2,
+          skippedPlayers: [{ playerId: "9999", name: "Missing Player" }],
+          rankings: [],
+          tiers: DEFAULT_RANKING_TIERS.slice(0, 2),
+          errors: [],
+        }}
+      />,
+    );
+
+    expect(markup).toContain("Matched: 2 · Skipped: 1");
+    expect(markup).toContain("Missing Player (9999)");
+    expect(markup).toContain("Confirm import");
+    expect(markup).not.toContain("disabled");
+  });
+
   it("renders local editing controls and tier-aware ranking fields", () => {
     const markup = renderToStaticMarkup(
       <MyRankings

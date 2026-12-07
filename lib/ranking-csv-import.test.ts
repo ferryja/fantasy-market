@@ -54,7 +54,26 @@ describe("ranking CSV import", () => {
     expect(preview.rankings[1].score).toBeGreaterThan(preview.rankings[2].score);
   });
 
-  it("reports duplicate IDs, duplicate ranks, invalid rows, and unmatched players", () => {
+  it("skips unmatched players as warnings and closes ranking gaps", () => {
+    const csvWithMissingPlayer = `player_id,Rank,Name,Team,Position,Tier,Expert Rank
+9221,1,Jahmyr Gibbs,DET,RB,S,1
+9999,2,Missing Player,FA,WR,S,2
+7564,4,Ja'Marr Chase,CIN,WR,A,4`;
+
+    const preview = parseRankingCsvImport(csvWithMissingPlayer, players);
+
+    expect(preview.errors).toEqual([]);
+    expect(preview.matchedCount).toBe(2);
+    expect(preview.skippedPlayers).toEqual([
+      { playerId: "9999", name: "Missing Player" },
+    ]);
+    expect(preview.rankings.map(({ playerId, overallRank, tierId }) => ({ playerId, overallRank, tierId }))).toEqual([
+      { playerId: "9221", overallRank: 1, tierId: "csv-s" },
+      { playerId: "7564", overallRank: 2, tierId: "csv-a" },
+    ]);
+  });
+
+  it("keeps duplicate IDs, duplicate ranks, and invalid rows as blocking errors", () => {
     const invalidCsv = `player_id,Rank,Name,Team,Position,Tier,Expert Rank
 9221,1,Jahmyr Gibbs,DET,RB,S,1
 9221,2,Jahmyr Gibbs,DET,RB,S,2
@@ -68,11 +87,11 @@ describe("ranking CSV import", () => {
     expect(preview.errors).toEqual(expect.arrayContaining([
       expect.stringContaining("duplicate player_id 9221"),
       expect.stringContaining("duplicate Rank 1"),
-      expect.stringContaining("player_id 9999 was not found"),
       expect.stringContaining("invalid player_id"),
       expect.stringContaining("Rank must be a positive integer"),
       expect.stringContaining("Tier is required"),
     ]));
+    expect(preview.skippedPlayers).toEqual([{ playerId: "9999", name: "Unknown Player" }]);
   });
 
   it("returns a preview error instead of throwing for missing columns or malformed CSV", () => {

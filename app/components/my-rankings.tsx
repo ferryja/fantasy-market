@@ -38,6 +38,53 @@ function automaticallyScore(rows: EditableRanking[], tiers: RankingTier[]): Edit
   return recalculateRankingScores(rows, tiers);
 }
 
+interface CsvImportPreviewProps {
+  preview: RankingCsvImportPreview;
+  onCancel: () => void;
+  onConfirm: () => void;
+}
+
+export function CsvImportPreview({ preview, onCancel, onConfirm }: CsvImportPreviewProps) {
+  return (
+    <section aria-label="CSV import preview" className="ranking-import-preview">
+      <header>
+        <div>
+          <span className="section-eyebrow">CSV import preview</span>
+          <h2>
+            Matched: {preview.matchedCount} · Skipped: {preview.skippedPlayers.length} · Tiers: {preview.tiers.length} · Errors: {preview.errors.length}
+          </h2>
+        </div>
+        <button onClick={onCancel} type="button">Cancel</button>
+      </header>
+      {preview.skippedPlayers.length ? (
+        <div className="ranking-import-warnings">
+          <strong>Skipped unmatched players</strong>
+          <ul>
+            {preview.skippedPlayers.map((player) => (
+              <li key={player.playerId}>{player.name} ({player.playerId})</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {preview.errors.length ? (
+        <div className="ranking-import-errors">
+          <strong>Blocking errors</strong>
+          <ul>{preview.errors.map((error, index) => <li key={`${index}-${error}`}>{error}</li>)}</ul>
+        </div>
+      ) : (
+        <p>This will replace the current rankings when confirmed. It will not be saved until you use Save rankings.</p>
+      )}
+      <button
+        disabled={Boolean(preview.errors.length) || !preview.matchedCount}
+        onClick={onConfirm}
+        type="button"
+      >
+        Confirm import
+      </button>
+    </section>
+  );
+}
+
 export function MyRankings({
   players,
   initialRankings,
@@ -208,6 +255,7 @@ export function MyRankings({
     } catch (error) {
       setImportPreview({
         matchedCount: 0,
+        skippedPlayers: [],
         rankings: [],
         tiers: [],
         errors: [error instanceof Error ? error.message : "Could not read the CSV file."],
@@ -281,27 +329,11 @@ export function MyRankings({
       {warnings.length ? <p className="ranking-warning">{warnings.length} score-order conflict{warnings.length === 1 ? "" : "s"}. Review manual overrides.</p> : null}
 
       {importPreview ? (
-        <section aria-label="CSV import preview" className="ranking-import-preview">
-          <header>
-            <div>
-              <span className="section-eyebrow">CSV import preview</span>
-              <h2>{importPreview.matchedCount} matched players · {importPreview.tiers.length} tiers · {importPreview.errors.length} errors</h2>
-            </div>
-            <button onClick={closeImportPreview} type="button">Cancel</button>
-          </header>
-          {importPreview.errors.length ? (
-            <ul>{importPreview.errors.map((error, index) => <li key={`${index}-${error}`}>{error}</li>)}</ul>
-          ) : (
-            <p>This will replace the current rankings when confirmed. It will not be saved until you use Save rankings.</p>
-          )}
-          <button
-            disabled={Boolean(importPreview.errors.length) || !importPreview.matchedCount}
-            onClick={confirmCsvImport}
-            type="button"
-          >
-            Confirm import
-          </button>
-        </section>
+        <CsvImportPreview
+          onCancel={closeImportPreview}
+          onConfirm={confirmCsvImport}
+          preview={importPreview}
+        />
       ) : null}
 
       <section className="ranking-tier-manager" aria-label="Ranking tiers">

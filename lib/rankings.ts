@@ -150,6 +150,7 @@ export function recalculateRankingScores(
 
 export interface RankingCsvImportPreview {
   matchedCount: number;
+  skippedPlayers: Array<{ playerId: string; name: string }>;
   rankings: EditableRanking[];
   tiers: RankingTier[];
   errors: string[];
@@ -167,7 +168,7 @@ function csvTierId(name: string, index: number): string {
 }
 
 function csvImportError(message: string): RankingCsvImportPreview {
-  return { matchedCount: 0, rankings: [], tiers: [], errors: [message] };
+  return { matchedCount: 0, skippedPlayers: [], rankings: [], tiers: [], errors: [message] };
 }
 
 export function parseRankingCsvImport(
@@ -197,6 +198,7 @@ export function parseRankingCsvImport(
   const seenPlayerIds = new Set<string>();
   const seenRanks = new Set<number>();
   const errors: string[] = [];
+  const skippedPlayers: Array<{ playerId: string; name: string }> = [];
   const validRows: ValidRankingCsvRow[] = [];
 
   records.slice(1).forEach((record, index) => {
@@ -204,6 +206,9 @@ export function parseRankingCsvImport(
     const playerId = record[indexOf("player_id")]?.trim() ?? "";
     const rankText = record[indexOf("Rank")]?.trim() ?? "";
     const tierName = record[indexOf("Tier")]?.trim() ?? "";
+    const name = headers.includes("Name")
+      ? record[indexOf("Name")]?.trim() || "Unknown player"
+      : "Unknown player";
     const rank = Number(rankText);
     let valid = true;
 
@@ -233,14 +238,16 @@ export function parseRankingCsvImport(
     }
 
     if (playerId && !playerById.has(playerId)) {
-      errors.push(`Row ${rowNumber}: player_id ${playerId} was not found.`);
+      skippedPlayers.push({ playerId, name });
       valid = false;
     }
 
     if (valid) validRows.push({ playerId, rank, tierName });
   });
 
-  const orderedRows = validRows.sort((left, right) => left.rank - right.rank);
+  const orderedRows = validRows
+    .sort((left, right) => left.rank - right.rank)
+    .map((row, index) => ({ ...row, importedRank: index + 1 }));
   const tierNames = [...new Set(orderedRows.map((row) => row.tierName))];
   const tiers = tierNames.map<RankingTier>((name, index) => {
     const rowsInTier = orderedRows.filter((row) => row.tierName === name);
@@ -252,8 +259,8 @@ export function parseRankingCsvImport(
       id: csvTierId(name, index),
       name,
       sortOrder: index + 1,
-      rankStart: Math.min(...rowsInTier.map((row) => row.rank)),
-      rankEnd: Math.max(...rowsInTier.map((row) => row.rank)),
+      rankStart: Math.min(...rowsInTier.map((row) => row.importedRank)),
+      rankEnd: Math.max(...rowsInTier.map((row) => row.importedRank)),
       scoreHigh,
       scoreLow: band?.scoreLow ?? Math.max(0, scoreHigh - 8),
     };
@@ -264,7 +271,7 @@ export function parseRankingCsvImport(
     const tier = tierByName.get(row.tierName)!;
     return {
       playerId: player.playerId,
-      overallRank: row.rank,
+      overallRank: row.importedRank,
       position: player.position,
       score: 0,
       manualScoreOverride: false,
@@ -273,5 +280,5 @@ export function parseRankingCsvImport(
     };
   });
   const rescored = recalculateRankingScores(rankings, tiers);
-  return { matchedCount: rescored.length, rankings: rescored, tiers, errors };
+  return { matchedCount: rescored.length, skippedPlayers, rankings: rescored, tiers, errors };
 }
