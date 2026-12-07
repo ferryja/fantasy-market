@@ -25,7 +25,7 @@ interface TradeCalculatorProps {
 }
 
 type TradeSide = "team_a" | "team_b";
-type SortKey = "overallRank" | "positionRank" | "tradeValue" | "change7d" | "change30d" | "adp";
+type SortKey = "overallRank" | "positionRank" | "tradeValue" | "customRankingScore" | "projectedValueScore" | "change7d" | "change30d" | "adp";
 type HistoricalChanges = Record<string, { change7d: number | null; change30d: number | null }>;
 const POSITIONS: Array<"ALL" | TradePosition> = ["ALL", "QB", "RB", "WR", "TE", "K", "DST"];
 
@@ -36,6 +36,17 @@ function displayValue(value: number | null): string {
 function displayChange(value: number | null | undefined): string {
   if (value === null || value === undefined) return "—";
   return `${value > 0 ? "+" : ""}${value.toFixed(1)}`;
+}
+
+function valueSourceLabel(player: RankedTradePlayer): string {
+  if (player.valueSource === "blended") return "60% custom / 40% projection";
+  if (player.valueSource === "custom_only") return "Custom-only";
+  if (player.valueSource === "projection_only") {
+    return player.rankingProfileFallback
+      ? "Projection-only · ranking profile fallback"
+      : "Projection-only";
+  }
+  return "Insufficient data";
 }
 
 function selectedPlayerCard(
@@ -52,6 +63,9 @@ function selectedPlayerCard(
         </span>
       </div>
       <b>{displayValue(player.tradeValue)}</b>
+      <small className="trade-value-breakdown">
+        Custom {displayValue(player.customRankingScore)} · Projection {displayValue(player.projectedValueScore)} · {valueSourceLabel(player)}
+      </small>
       <button aria-label={`Remove ${player.fullName}`} onClick={() => remove(player.playerId)} type="button">
         ×
       </button>
@@ -422,12 +436,16 @@ export function TradeCalculator({
       </section>
 
       <section className="trade-model-note">
-        <h2>Initial valuation model</h2>
+        <h2>Custom ranking model</h2>
         <p>
-          Values use <strong>80% projection-over-replacement</strong> and a
-          <strong> 20% current ADP signal</strong>, normalized to 0–100 for the selected
-          league. ADP is a secondary market signal, not a substitute for current value.
-          Superflex deepens QB replacement level. Missing projections remain unavailable.
+          Compatible ranked players use <strong>60% custom ranking score</strong> and
+          <strong> 40% projection-over-replacement</strong>, with both components normalized
+          to 0–100. ADP remains informational only and is not used in valuation.
+        </p>
+        <p>
+          Custom rankings currently apply only to <strong>12-team, full-PPR, 1-QB redraft</strong>.
+          Other settings use projection-only values. Unranked players are projection-only;
+          ranked players without projections are custom-only. Every fallback is labeled below.
         </p>
         <p>
           Projection window: <strong>{projectionLabel}</strong>. Last successful source update:
@@ -478,6 +496,9 @@ export function TradeCalculator({
                 <th>NFL team</th>
                 <th><button onClick={() => setSort("positionRank")} type="button">Position rank</button></th>
                 <th><button onClick={() => setSort("tradeValue")} type="button">Trade value</button></th>
+                <th><button onClick={() => setSort("customRankingScore")} type="button">Custom score</button></th>
+                <th><button onClick={() => setSort("projectedValueScore")} type="button">Projection score</button></th>
+                <th>Value source</th>
                 <th><button onClick={() => setSort("change7d")} type="button">7-day change</button></th>
                 <th><button onClick={() => setSort("change30d")} type="button">30-day change</button></th>
                 <th><button onClick={() => setSort("adp")} type="button">ADP</button></th>
@@ -498,6 +519,9 @@ export function TradeCalculator({
                   <td>{player.team ?? "FA"}</td>
                   <td>{player.positionRank ?? "—"}</td>
                   <td>{displayValue(player.tradeValue)}</td>
+                  <td>{displayValue(player.customRankingScore)}</td>
+                  <td>{displayValue(player.projectedValueScore)}</td>
+                  <td>{valueSourceLabel(player)}</td>
                   <td>{displayChange(historicalChanges[player.playerId]?.change7d)}</td>
                   <td>{displayChange(historicalChanges[player.playerId]?.change30d)}</td>
                   <td>{player.adp[settings.scoringFormat]?.toFixed(1) ?? "—"}</td>

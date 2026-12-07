@@ -21,24 +21,32 @@ The import accepts active QB, RB, WR, TE, K, and DST records. It keeps rostered 
 
 Bye week is left unavailable because the selected source does not expose a reliable bye-week field in the player payload. It is not fabricated.
 
-## Redraft model v1.0.0
+## Interactive redraft model v2
 
 For each supported league configuration:
 
 1. Sum remaining weekly projections when the requested season is the current regular season; otherwise use the source's full-season projection.
-2. Estimate replacement rank as `league size × starter multiplier`:
-   - QB 1.0 (2.0 in Superflex)
-   - RB 2.5
-   - WR 3.0
-   - TE, K, DST 1.0
+2. Estimate replacement rank as `league size × starter multiplier`: QB 1.0 (2.0 in Superflex), RB 2.5, WR 3.0, and TE/K/DST 1.0.
 3. Compute value over replacement (VOR): `max(0, projected points - replacement points)`.
-4. Normalize VOR within position.
-5. Convert ADP into a secondary market signal with `max(0, (300 - ADP) / 300)`.
-6. Blend `80% VOR + 20% ADP`.
-7. Apply explicit positional multipliers: QB 0.60, RB 1.00, WR 0.95, TE 0.65, K 0.08, DST 0.08. Superflex doubles the QB multiplier.
-8. Normalize available values to a 0–100 scale for the selected settings.
+4. Normalize projection VOR to 0–100 after the existing positional multipliers: QB 0.60, RB 1.00, WR 0.95, TE 0.65, K 0.08, DST 0.08. Superflex doubles the QB multiplier. Scarcity is applied once.
+5. Normalize the saved custom ranking score to 0–100 using the editor's nonlinear tier ranges.
+6. For a compatible saved ranking, calculate `final = custom score × 0.60 + projection score × 0.40`.
 
-The model intentionally does not equate ADP with in-season trade value. Missing projection data produces an unavailable value, not zero. Dynasty is shown but disabled because no licensed, defensible long-term model is available.
+ADP is not part of the interactive valuation formula. It remains visible as informational data and may still be used to decide which unattached players are relevant enough to import.
+
+Custom rankings currently apply only to the `redraft-12-ppr-one-qb` profile. Other formats explicitly fall back to projection-only value. Unranked players use projection-only value; ranked players with no projection use custom-only value; two missing components produce an unavailable value rather than zero. Dynasty remains disabled.
+
+### My Rankings MVP
+
+Review and manually apply `supabase/migrations/202612060002_add_custom_rankings.sql`. The `/rankings` editor is intentionally local-only because the site has no existing administrator authorization:
+
+```bash
+RANKINGS_LOCAL_EDITING=true npm run dev
+```
+
+The write endpoint also requires development mode and a loopback hostname. Production builds cannot enable writes. Browser roles receive no table or RPC write grants; only the existing server-side Supabase service client can save. The editor initializes from projection-only rankings, supports search, manual rank entry, drag-and-drop ordering, tier creation/rename/reordering, tier assignment, and optional score overrides.
+
+Tier score ranges create larger steps between tiers and gradual interpolation inside each tier. Non-overridden scores are recalculated from the player's current rank and tier. Saving synchronizes canonical Sleeper IDs first and replaces the profile atomically inside one database function.
 
 ### Uneven-trade adjustment
 

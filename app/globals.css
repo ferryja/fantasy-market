@@ -1215,7 +1215,8 @@ h1 {
 .trade-side-total strong { display: block; color: var(--green); font: 800 25px var(--font-mono), monospace; }
 .trade-selected-list { min-height: 85px; padding: 10px; }
 .trade-empty-selection { margin: 20px 4px; color: var(--muted); text-align: center; }
-.trade-selected-player { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto 28px; align-items: center; gap: 9px; border: 1px solid #203b50; padding: 7px; background: #0b1b28; }
+.trade-selected-player { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto 28px; align-items: center; gap: 5px 9px; border: 1px solid #203b50; padding: 7px; background: #0b1b28; }
+.trade-value-breakdown { grid-column: 2 / 4; color: var(--steel) !important; font-size: 9px !important; }
 .trade-selected-player + .trade-selected-player { margin-top: 6px; }
 .trade-selected-player strong,
 .trade-selected-player span { display: block; }
@@ -1306,6 +1307,67 @@ h1 {
   .trade-ranking-filters { display: grid; margin-top: 12px; }
   .trade-ranking-filters input { width: 100%; }
   .trade-rankings-heading { padding: 15px; }
+}
+
+/* My Rankings MVP */
+.my-rankings-editor { width: min(1440px, calc(100% - 32px)); margin: 0 auto 64px; display: grid; gap: 20px; }
+.ranking-editor-toolbar,
+.ranking-tier-manager,
+.ranking-editor-list,
+.ranking-unranked,
+.ranking-list-controls { border: 1px solid var(--line); background: var(--panel); padding: 20px; }
+.ranking-editor-toolbar,
+.ranking-tier-manager > header,
+.ranking-list-controls,
+.ranking-pagination { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.ranking-editor-toolbar h2,
+.ranking-tier-manager h2,
+.ranking-unranked h2 { margin: 4px 0 6px; }
+.ranking-editor-toolbar p,
+.ranking-unranked p { color: var(--muted); margin: 0; }
+.ranking-editor-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.ranking-editor-actions button:last-child,
+.ranking-tier-manager header button,
+.ranking-unranked button { background: var(--red); color: #fff; border-color: var(--red); }
+.ranking-local-notice,
+.ranking-save-status,
+.ranking-warning { padding: 12px 14px; margin: 0; }
+.ranking-local-notice { max-width: 560px; background: var(--ink-soft); color: var(--steel); }
+.ranking-save-status { background: #10271c; color: #72e0a0; border: 1px solid #285f40; }
+.ranking-warning { background: #2d250e; color: #ffd878; border: 1px solid #735d27; }
+.ranking-tier-manager > div { display: grid; gap: 8px; margin-top: 14px; }
+.ranking-tier-manager article { display: grid; grid-template-columns: minmax(180px, 1fr) auto 36px 36px; gap: 8px; align-items: center; }
+.ranking-tier-manager input { font-weight: 700; }
+.ranking-list-controls { justify-content: flex-start; }
+.ranking-list-controls label { display: grid; gap: 6px; min-width: 220px; }
+.ranking-list-controls label span { font-size: .78rem; font-weight: 800; text-transform: uppercase; color: var(--muted); }
+.ranking-editor-list { padding: 0; overflow: hidden; }
+.ranking-editor-list > header,
+.ranking-editor-list > article { display: grid; grid-template-columns: 72px minmax(240px, 1.5fr) minmax(150px, .8fr) 150px 100px 40px; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.ranking-editor-list > header { background: var(--ink-soft); color: var(--muted); font-size: .72rem; font-weight: 800; text-transform: uppercase; }
+.ranking-editor-list > article[draggable="true"] { cursor: grab; }
+.ranking-editor-list > article > div:nth-child(2),
+.ranking-unranked article { display: flex; align-items: center; gap: 10px; }
+.ranking-editor-list strong,
+.ranking-unranked strong { display: block; }
+.ranking-editor-list small,
+.ranking-unranked small { display: block; color: var(--muted); }
+.ranking-editor-list input[type="number"] { width: 68px; }
+.ranking-editor-list > article > div:nth-child(4) { display: flex; align-items: center; gap: 6px; }
+.ranking-editor-list > p { padding: 20px; color: var(--muted); }
+.ranking-pagination { justify-content: center; }
+.ranking-unranked h2 span { color: var(--muted); font-size: .85em; }
+.ranking-unranked > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; margin-top: 16px; }
+.ranking-unranked article { padding: 10px; border: 1px solid var(--line); }
+.ranking-unranked article > span { flex: 1; }
+
+@media (max-width: 860px) {
+  .ranking-editor-toolbar,
+  .ranking-list-controls { align-items: stretch; flex-direction: column; }
+  .ranking-editor-list { overflow-x: auto; }
+  .ranking-editor-list > header,
+  .ranking-editor-list > article { min-width: 850px; }
+  .ranking-tier-manager article { grid-template-columns: minmax(140px, 1fr) auto 34px 34px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

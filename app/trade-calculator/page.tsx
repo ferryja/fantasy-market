@@ -3,7 +3,9 @@ import { connection } from "next/server";
 
 import { SiteHeader } from "@/app/components/site-header";
 import { TradeCalculator } from "@/app/components/trade-calculator";
+import { attachSavedRankings, getSavedRankings } from "@/lib/rankings-repository";
 import { fetchSleeperTradeData } from "@/lib/sleeper-trade-data";
+import { createSupabaseServerClient } from "@/lib/supabase";
 
 function requireSeason(): number {
   const season = Number(process.env.NFL_SEASON);
@@ -51,6 +53,16 @@ export default async function TradeCalculatorPage() {
     );
   }
 
+  let players = data.players;
+  try {
+    players = attachSavedRankings(
+      players,
+      await getSavedRankings(createSupabaseServerClient()),
+    );
+  } catch {
+    // Custom rankings are optional until the MVP migration is applied.
+  }
+
   return (
     <main className="app-shell trade-calculator-shell">
       <SiteHeader activeTab="trade-calculator" season={season} />
@@ -66,12 +78,12 @@ export default async function TradeCalculatorPage() {
             </p>
           </div>
           <div className="snapshot">
-            <div><span>Players loaded</span><strong>{data.players.length}</strong></div>
+            <div><span>Players loaded</span><strong>{players.length}</strong></div>
             <div><span>Source</span><strong>Sleeper</strong></div>
           </div>
         </div>
       </section>
-      {data.players.length === 0 ? (
+      {players.length === 0 ? (
         <section className="trade-data-error" role="status">
           <span>Empty dataset</span>
           <h2>No supported players are currently available</h2>
@@ -79,7 +91,7 @@ export default async function TradeCalculatorPage() {
         </section>
       ) : (
         <TradeCalculator
-          players={data.players}
+          players={players}
           projectionBasis={data.projectionBasis}
           projectionWeeks={data.projectionWeeks}
           sourceUpdatedAt={data.sourceUpdatedAt}

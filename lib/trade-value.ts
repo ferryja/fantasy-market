@@ -31,12 +31,31 @@ export interface TradePlayerInput {
   injuryStatus?: string | null;
   headshotUrl?: string | null;
   byeWeek?: number | null;
+  customRanking?: {
+    overallRank: number;
+    positionalRank: number;
+    score: number;
+    tierName: string;
+    movement: number | null;
+    profile: TradeSettings;
+    updatedAt?: string | null;
+  };
 }
 
 export interface RankedTradePlayer extends TradePlayerInput {
   tradeValue: number | null;
   overallRank: number | null;
   positionRank: number | null;
+  customRankingPosition: number | null;
+  customPositionRank: number | null;
+  customRankingScore: number | null;
+  projectedValueScore: number | null;
+  customRankingContribution: number | null;
+  projectionContribution: number | null;
+  tierName: string | null;
+  rankingMovement: number | null;
+  rankingProfileFallback: boolean;
+  valueSource: "blended" | "projection_only" | "custom_only" | "unavailable";
 }
 
 const STARTER_MULTIPLIERS: Record<TradePosition, number> = {
@@ -76,7 +95,7 @@ function replacementPoints(
     .map((player) => player.projectedPoints[settings.scoringFormat])
     .filter((value): value is number => value !== null && Number.isFinite(value))
     .sort((left, right) => right - left);
-  return points[Math.min(replacementRank - 1, points.length - 1)] ?? 0;
+  return points[replacementRank - 1] ?? 0;
 }
 
 export function buildTradeRankings(
@@ -89,6 +108,16 @@ export function buildTradeRankings(
       tradeValue: null,
       overallRank: null,
       positionRank: null,
+      customRankingPosition: null,
+      customPositionRank: null,
+      customRankingScore: null,
+      projectedValueScore: null,
+      customRankingContribution: null,
+      projectionContribution: null,
+      tierName: null,
+      rankingMovement: null,
+      rankingProfileFallback: false,
+      valueSource: "unavailable",
     }));
   }
 
@@ -110,11 +139,7 @@ export function buildTradeRankings(
     );
   }
 
-  const availableAdp = players
-    .map((player) => player.adp[settings.scoringFormat])
-    .filter((value): value is number => value !== null && value > 0);
-  const maximumAdp = Math.max(1, ...availableAdp);
-  const rawScores = new Map<string, number>();
+  const rawProjectionScores = new Map<string, number>();
 
   for (const player of players) {
     const points = player.projectedPoints[settings.scoringFormat];
@@ -123,29 +148,62 @@ export function buildTradeRankings(
     const maximumVor = maximumVorByPosition.get(player.position) ?? 0;
     const vorScore =
       maximumVor > 0 ? Math.max(0, points - replacement) / maximumVor : 0;
-    const adp = player.adp[settings.scoringFormat];
-    const marketScore =
-      adp !== null && adp > 0 ? Math.max(0, 1 - (adp - 1) / maximumAdp) : 0;
     const positionalScarcity =
       POSITION_VALUE_MULTIPLIERS[player.position] *
       (player.position === "QB" && settings.quarterbackFormat === "superflex" ? 2 : 1);
-    rawScores.set(
-      player.playerId,
-      (vorScore * 0.8 + marketScore * 0.2) * positionalScarcity,
-    );
+    rawProjectionScores.set(player.playerId, vorScore * positionalScarcity);
   }
 
-  const maximumRawScore = Math.max(0, ...rawScores.values());
+  const maximumProjectionScore = Math.max(0, ...rawProjectionScores.values());
   const ranked = players.map<RankedTradePlayer>((player) => {
-    const rawScore = rawScores.get(player.playerId);
+    const rawProjectionScore = rawProjectionScores.get(player.playerId);
+    const projectedValueScore =
+      rawProjectionScore === undefined || maximumProjectionScore === 0
+        ? null
+        : roundValue((rawProjectionScore / maximumProjectionScore) * 100);
+    const profile = player.customRanking?.profile;
+    const rankingCompatible =
+      profile !== undefined &&
+      profile.leagueFormat === settings.leagueFormat &&
+      profile.scoringFormat === settings.scoringFormat &&
+      profile.quarterbackFormat === settings.quarterbackFormat &&
+      profile.leagueSize === settings.leagueSize;
+    const customRankingScore = rankingCompatible ? player.customRanking!.score : null;
+    const customRankingContribution =
+      customRankingScore === null || projectedValueScore === null
+        ? null
+        : roundValue(customRankingScore * 0.6);
+    const projectionContribution =
+      customRankingScore === null || projectedValueScore === null
+        ? null
+        : roundValue(projectedValueScore * 0.4);
+    const tradeValue =
+      customRankingScore !== null && projectedValueScore !== null
+        ? roundValue(customRankingContribution! + projectionContribution!)
+        : customRankingScore ?? projectedValueScore;
+    const valueSource =
+      customRankingScore !== null && projectedValueScore !== null
+        ? "blended"
+        : customRankingScore !== null
+          ? "custom_only"
+          : projectedValueScore !== null
+            ? "projection_only"
+            : "unavailable";
     return {
       ...player,
-      tradeValue:
-        rawScore === undefined || maximumRawScore === 0
-          ? null
-          : roundValue((rawScore / maximumRawScore) * 100),
+      tradeValue,
       overallRank: null,
       positionRank: null,
+      customRankingPosition: rankingCompatible ? player.customRanking!.overallRank : null,
+      customPositionRank: rankingCompatible ? player.customRanking!.positionalRank : null,
+      customRankingScore,
+      projectedValueScore,
+      customRankingContribution,
+      projectionContribution,
+      tierName: rankingCompatible ? player.customRanking!.tierName : null,
+      rankingMovement: rankingCompatible ? player.customRanking!.movement : null,
+      rankingProfileFallback: player.customRanking !== undefined && !rankingCompatible,
+      valueSource,
     };
   });
   ranked.sort((left, right) => {

@@ -132,6 +132,97 @@ describe("trade value model", () => {
     expect(kicker?.tradeValue).not.toBeNull();
     expect(kicker!.tradeValue!).toBeLessThan(20);
   });
+
+  it("blends compatible custom ranking and projection scores at 60/40 without ADP", () => {
+    const rankedInput = players.map((player) => ({
+      ...player,
+      customRanking:
+        player.playerId === "wr-mid"
+          ? {
+              overallRank: 10,
+              positionalRank: 4,
+              score: 90,
+              tierName: "Superstar",
+              movement: 2,
+              profile: DEFAULT_TRADE_SETTINGS,
+            }
+          : undefined,
+    }));
+    const first = buildTradeRankings(rankedInput, DEFAULT_TRADE_SETTINGS).find(
+      (player) => player.playerId === "wr-mid",
+    )!;
+    const changedAdp = buildTradeRankings(
+      rankedInput.map((player) => ({
+        ...player,
+        adp: { standard: 999, half_ppr: 999, ppr: 999 },
+      })),
+      DEFAULT_TRADE_SETTINGS,
+    ).find((player) => player.playerId === "wr-mid")!;
+
+    expect(first.customRankingScore).toBe(90);
+    expect(first.customRankingContribution).toBe(54);
+    expect(first.projectionContribution).toBe(
+      Math.round((first.projectedValueScore! * 0.4) * 10) / 10,
+    );
+    expect(first.tradeValue).toBe(
+      Math.round((54 + first.projectionContribution!) * 10) / 10,
+    );
+    expect(changedAdp.tradeValue).toBe(first.tradeValue);
+    expect(first.valueSource).toBe("blended");
+  });
+
+  it("uses explicit projection-only and custom-only fallbacks without fabricating scores", () => {
+    const ranked = buildTradeRankings(
+      players.map((player) => ({
+        ...player,
+        customRanking:
+          player.playerId === "missing"
+            ? {
+                overallRank: 50,
+                positionalRank: 20,
+                score: 35,
+                tierName: "Bench/depth player",
+                movement: null,
+                profile: DEFAULT_TRADE_SETTINGS,
+              }
+            : undefined,
+      })),
+      DEFAULT_TRADE_SETTINGS,
+    );
+
+    expect(ranked.find((player) => player.playerId === "wr-elite")).toMatchObject({
+      customRankingScore: null,
+      valueSource: "projection_only",
+    });
+    expect(ranked.find((player) => player.playerId === "missing")).toMatchObject({
+      projectedValueScore: null,
+      tradeValue: 35,
+      valueSource: "custom_only",
+    });
+  });
+
+  it("does not silently apply a default ranking profile to incompatible league settings", () => {
+    const ranked = buildTradeRankings(
+      players.map((player) => ({
+        ...player,
+        customRanking: {
+          overallRank: 1,
+          positionalRank: 1,
+          score: 100,
+          tierName: "Elite",
+          movement: null,
+          profile: DEFAULT_TRADE_SETTINGS,
+        },
+      })),
+      { ...DEFAULT_TRADE_SETTINGS, quarterbackFormat: "superflex" },
+    );
+
+    expect(ranked.find((player) => player.playerId === "wr-elite")).toMatchObject({
+      customRankingScore: null,
+      rankingProfileFallback: true,
+      valueSource: "projection_only",
+    });
+  });
 });
 
 describe("trade analysis", () => {

@@ -66,7 +66,9 @@ describe("TradeCalculator", () => {
     expect(markup).toContain("Weeks 17–18");
     expect(markup).toContain("Last successful source update");
     expect(markup).toContain("Historical changes appear only after actual 7-day and 30-day snapshots exist");
-    expect(markup).toContain("80% projection-over-replacement");
-    expect(markup).toContain("20% current ADP signal");
+    expect(markup).toContain("60% custom ranking score");
+    expect(markup).toContain("40% projection-over-replacement");
+    expect(markup).toContain("ADP remains informational only");
+    expect(markup).toContain("Projection-only");
   });
 });
