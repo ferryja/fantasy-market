@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ProviderPlayer } from "./adp-import";
 import {
   createSupabaseAdpRepository,
+  createSupabaseTradeValueRepository,
   getAdpSnapshotForWindow,
   getLatestAdpSnapshot,
   getPlayerAdpHistory,
@@ -370,5 +371,50 @@ describe("createSupabaseAdpRepository", () => {
       ],
     });
     expect(result).toEqual(new Map([["9509", "player-uuid-1"]]));
+  });
+});
+
+describe("createSupabaseTradeValueRepository", () => {
+  it("syncs Sleeper identities and their profile metadata in bounded RPC calls", async () => {
+    const rpc = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: [{ external_id: "9509", player_id: "player-uuid-1" }],
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: null, error: null });
+    const client = { rpc } as unknown as SupabaseClient;
+    const repository = createSupabaseTradeValueRepository(client);
+
+    const result = await repository.syncPlayers([
+      {
+        playerId: "9509",
+        firstName: "Bijan",
+        lastName: "Robinson",
+        fullName: "Bijan Robinson",
+        position: "RB",
+        team: "ATL",
+        age: 24,
+        injuryStatus: "Questionable",
+        byeWeek: 5,
+        headshotUrl: "https://example.com/9509.jpg",
+        projectedPoints: { standard: 1, half_ppr: 2, ppr: 3 },
+        adp: { standard: 2, half_ppr: 2, ppr: 2 },
+      },
+    ]);
+
+    expect(result).toEqual(new Map([["9509", "player-uuid-1"]]));
+    expect(rpc).toHaveBeenNthCalledWith(2, "update_trade_player_profiles", {
+      p_players: [
+        {
+          id: "player-uuid-1",
+          team: "ATL",
+          age: 24,
+          injury_status: "Questionable",
+          headshot_url: "https://example.com/9509.jpg",
+          bye_week: 5,
+        },
+      ],
+    });
   });
 });

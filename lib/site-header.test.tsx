@@ -17,10 +17,12 @@ describe("SiteHeader", () => {
     expect(markup).toContain('href="/stats"');
     expect(markup).toContain('href="/draft-boards"');
     expect(markup).toContain('href="/predictions"');
+    expect(markup).toContain('href="/trade-calculator"');
     expect(markup).toContain(">ADP</a>");
     expect(markup).toContain(">Stats</a>");
     expect(markup).toContain(">Draft Boards</a>");
     expect(markup).toContain(">Predictions</a>");
+    expect(markup).toContain(">Trade Calculator</a>");
     expect(markup).toContain('aria-current="page"');
     expect(markup).not.toContain("channel-art");
   });
@@ -51,6 +53,16 @@ describe("SiteHeader", () => {
 
     expect(markup).toMatch(/aria-current="page"[^>]*href="\/predictions"/);
     expect(markup).not.toMatch(/aria-current="page"[^>]*href="\/draft-boards"/);
+    expect(markup).not.toMatch(/aria-current="page"[^>]*href="\/stats"/);
+    expect(markup).not.toMatch(/aria-current="page"[^>]*href="\/"/);
+  });
+
+  it("marks Trade Calculator active without marking the other tabs active", () => {
+    const markup = renderToStaticMarkup(
+      <SiteHeader season={2026} activeTab="trade-calculator" />,
+    );
+
+    expect(markup).toMatch(/aria-current="page"[^>]*href="\/trade-calculator"/);
     expect(markup).not.toMatch(/aria-current="page"[^>]*href="\/stats"/);
     expect(markup).not.toMatch(/aria-current="page"[^>]*href="\/"/);
   });

@@ -3,7 +3,7 @@ import Link from "next/link";
 
 interface SiteHeaderProps {
   season: number;
-  activeTab?: "adp" | "stats" | "draft-boards" | "predictions";
+  activeTab?: "adp" | "stats" | "draft-boards" | "predictions" | "trade-calculator";
 }
 
 export function SiteHeader({ season, activeTab = "adp" }: SiteHeaderProps) {
@@ -11,6 +11,7 @@ export function SiteHeader({ season, activeTab = "adp" }: SiteHeaderProps) {
   const statsActive = activeTab === "stats";
   const draftBoardsActive = activeTab === "draft-boards";
   const predictionsActive = activeTab === "predictions";
+  const tradeCalculatorActive = activeTab === "trade-calculator";
 
   return (
     <>
@@ -65,6 +66,13 @@ export function SiteHeader({ season, activeTab = "adp" }: SiteHeaderProps) {
           href="/predictions"
         >
           Predictions
+        </Link>
+        <Link
+          aria-current={tradeCalculatorActive ? "page" : undefined}
+          className={`product-navigation-link${tradeCalculatorActive ? " active" : ""}`}
+          href="/trade-calculator"
+        >
+          Trade Calculator
         </Link>
       </nav>
     </>

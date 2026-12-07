@@ -5,6 +5,11 @@ import type {
   StatsImportStart,
 } from "./nflverse-stats-import";
 import type {
+  TradeValueSnapshotRepository,
+  TradeValueSnapshotRow,
+} from "./trade-value-import";
+import type { TradePlayerInput } from "./trade-value";
+import type {
   FantasyPosition,
   PlayerGameStat,
   PlayerSeasonStat,
@@ -578,6 +583,130 @@ export function createSupabaseAdpRepository(
       }));
       const { error } = await client.from("adp_snapshots").insert(rows);
       throwDatabaseError("Failed to insert ADP snapshots", error);
+    },
+  };
+}
+
+export function createSupabaseTradeValueRepository(
+  client: SupabaseClient,
+): TradeValueSnapshotRepository {
+  const playerRepository = createSupabaseAdpRepository(client);
+  return {
+    async syncPlayers(players: TradePlayerInput[]) {
+      const playerIds = await playerRepository.upsertPlayers(
+        "sleeper",
+        players.map((player) => ({
+          externalId: player.playerId,
+          firstName: player.firstName ?? player.fullName,
+          lastName: player.lastName ?? "-",
+          fullName: player.fullName,
+          position: player.position,
+          team: player.team,
+        })),
+      );
+      const profiles = players.flatMap((player) => {
+        const id = playerIds.get(player.playerId);
+        return id
+          ? [
+              {
+                id,
+                team: player.team,
+                age: player.age ?? null,
+                injury_status: player.injuryStatus ?? null,
+                headshot_url: player.headshotUrl ?? null,
+                bye_week: player.byeWeek ?? null,
+              },
+            ]
+          : [];
+      });
+      const chunkSize = 500;
+      for (let index = 0; index < profiles.length; index += chunkSize) {
+        const { error } = await client.rpc("update_trade_player_profiles", {
+          p_players: profiles.slice(index, index + chunkSize),
+        });
+        throwDatabaseError("Failed to update trade player profiles", error);
+      }
+      return playerIds;
+    },
+
+    async getModelId(slug: string, version: string) {
+      const { data, error } = await client
+        .from("valuation_models")
+        .select("id")
+        .eq("slug", slug)
+        .eq("version", version)
+        .single();
+      throwDatabaseError(`Failed to load valuation model ${slug}@${version}`, error);
+      if (!data) throw new Error(`Valuation model not found: ${slug}@${version}`);
+      return Number(data.id);
+    },
+
+    async startImport(input) {
+      const { data, error } = await client
+        .from("trade_value_import_runs")
+        .insert({
+          model_id: input.modelId,
+          season: input.season,
+          snapshot_at: input.snapshotAt,
+          source_updated_at: input.sourceUpdatedAt,
+          status: "running",
+        })
+        .select("id")
+        .single();
+      throwDatabaseError("Failed to start trade-value import", error);
+      if (!data) throw new Error("Trade-value import did not return a run id");
+      return Number(data.id);
+    },
+
+    async insertValues(rows: TradeValueSnapshotRow[]) {
+      const databaseRows = rows.map((row) => ({
+        run_id: row.runId,
+        player_id: row.playerId,
+        model_id: row.modelId,
+        season: row.season,
+        league_format: row.leagueFormat,
+        scoring_format: row.scoringFormat,
+        quarterback_format: row.quarterbackFormat,
+        league_size: row.leagueSize,
+        trade_value: row.tradeValue,
+        projected_points: row.projectedPoints,
+        overall_rank: row.overallRank,
+        position_rank: row.positionRank,
+        data_source: row.dataSource,
+        snapshot_at: row.snapshotAt,
+        source_updated_at: row.sourceUpdatedAt,
+      }));
+      const chunkSize = 1000;
+      for (let index = 0; index < databaseRows.length; index += chunkSize) {
+        const { error } = await client
+          .from("player_trade_values")
+          .insert(databaseRows.slice(index, index + chunkSize));
+        throwDatabaseError("Failed to insert player trade values", error);
+      }
+    },
+
+    async completeImport(runId: number, rowCount: number) {
+      const { error } = await client
+        .from("trade_value_import_runs")
+        .update({
+          status: "completed",
+          row_count: rowCount,
+          completed_at: new Date().toISOString(),
+        })
+        .eq("id", runId);
+      throwDatabaseError("Failed to complete trade-value import", error);
+    },
+
+    async failImport(runId: number, message: string) {
+      const { error } = await client
+        .from("trade_value_import_runs")
+        .update({
+          status: "failed",
+          error_message: message.slice(0, 2000),
+          completed_at: new Date().toISOString(),
+        })
+        .eq("id", runId);
+      throwDatabaseError("Failed to mark trade-value import failed", error);
     },
   };
 }
