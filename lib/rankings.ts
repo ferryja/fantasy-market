@@ -1,4 +1,6 @@
-import type { TradePosition } from "./trade-value";
+import { parse } from "csv-parse/sync";
+
+import type { TradePlayerInput, TradePosition } from "./trade-value";
 
 export interface RankingTier {
   id: string;
@@ -144,4 +146,132 @@ export function recalculateRankingScores(
       ? ranking
       : { ...ranking, score: automaticScores.get(ranking.playerId) ?? ranking.score },
   );
+}
+
+export interface RankingCsvImportPreview {
+  matchedCount: number;
+  rankings: EditableRanking[];
+  tiers: RankingTier[];
+  errors: string[];
+}
+
+interface ValidRankingCsvRow {
+  playerId: string;
+  rank: number;
+  tierName: string;
+}
+
+function csvTierId(name: string, index: number): string {
+  const slug = name.toLocaleLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return `csv-${slug || `tier-${index + 1}`}`;
+}
+
+function csvImportError(message: string): RankingCsvImportPreview {
+  return { matchedCount: 0, rankings: [], tiers: [], errors: [message] };
+}
+
+export function parseRankingCsvImport(
+  csv: string,
+  players: TradePlayerInput[],
+): RankingCsvImportPreview {
+  let records: string[][];
+  try {
+    records = parse(csv, {
+      bom: true,
+      skip_empty_lines: true,
+      trim: true,
+    }) as string[][];
+  } catch (error) {
+    return csvImportError(`Could not parse CSV: ${error instanceof Error ? error.message : "Invalid CSV."}`);
+  }
+
+  const headers = records[0] ?? [];
+  const requiredHeaders = ["player_id", "Rank", "Tier"];
+  const missingHeaders = requiredHeaders.filter((header) => !headers.includes(header));
+  if (missingHeaders.length) {
+    return csvImportError(`Missing required CSV columns: ${missingHeaders.join(", ")}`);
+  }
+
+  const indexOf = (header: string) => headers.indexOf(header);
+  const playerById = new Map(players.map((player) => [player.playerId, player]));
+  const seenPlayerIds = new Set<string>();
+  const seenRanks = new Set<number>();
+  const errors: string[] = [];
+  const validRows: ValidRankingCsvRow[] = [];
+
+  records.slice(1).forEach((record, index) => {
+    const rowNumber = index + 2;
+    const playerId = record[indexOf("player_id")]?.trim() ?? "";
+    const rankText = record[indexOf("Rank")]?.trim() ?? "";
+    const tierName = record[indexOf("Tier")]?.trim() ?? "";
+    const rank = Number(rankText);
+    let valid = true;
+
+    if (!playerId) {
+      errors.push(`Row ${rowNumber}: invalid player_id.`);
+      valid = false;
+    } else if (seenPlayerIds.has(playerId)) {
+      errors.push(`Row ${rowNumber}: duplicate player_id ${playerId}.`);
+      valid = false;
+    } else {
+      seenPlayerIds.add(playerId);
+    }
+
+    if (!/^\d+$/.test(rankText) || !Number.isSafeInteger(rank) || rank < 1) {
+      errors.push(`Row ${rowNumber}: Rank must be a positive integer.`);
+      valid = false;
+    } else if (seenRanks.has(rank)) {
+      errors.push(`Row ${rowNumber}: duplicate Rank ${rank}.`);
+      valid = false;
+    } else {
+      seenRanks.add(rank);
+    }
+
+    if (!tierName) {
+      errors.push(`Row ${rowNumber}: Tier is required.`);
+      valid = false;
+    }
+
+    if (playerId && !playerById.has(playerId)) {
+      errors.push(`Row ${rowNumber}: player_id ${playerId} was not found.`);
+      valid = false;
+    }
+
+    if (valid) validRows.push({ playerId, rank, tierName });
+  });
+
+  const orderedRows = validRows.sort((left, right) => left.rank - right.rank);
+  const tierNames = [...new Set(orderedRows.map((row) => row.tierName))];
+  const tiers = tierNames.map<RankingTier>((name, index) => {
+    const rowsInTier = orderedRows.filter((row) => row.tierName === name);
+    const band = DEFAULT_RANKING_TIERS[index];
+    const lastDefaultBand = DEFAULT_RANKING_TIERS.at(-1)!;
+    const scoreHigh = band?.scoreHigh
+      ?? Math.max(1, lastDefaultBand.scoreLow - 1 - (index - DEFAULT_RANKING_TIERS.length) * 9);
+    return {
+      id: csvTierId(name, index),
+      name,
+      sortOrder: index + 1,
+      rankStart: Math.min(...rowsInTier.map((row) => row.rank)),
+      rankEnd: Math.max(...rowsInTier.map((row) => row.rank)),
+      scoreHigh,
+      scoreLow: band?.scoreLow ?? Math.max(0, scoreHigh - 8),
+    };
+  });
+  const tierByName = new Map(tiers.map((tier) => [tier.name, tier]));
+  const rankings = orderedRows.map<EditableRanking>((row) => {
+    const player = playerById.get(row.playerId)!;
+    const tier = tierByName.get(row.tierName)!;
+    return {
+      playerId: player.playerId,
+      overallRank: row.rank,
+      position: player.position,
+      score: 0,
+      manualScoreOverride: false,
+      tierId: tier.id,
+      notes: "",
+    };
+  });
+  const rescored = recalculateRankingScores(rankings, tiers);
+  return { matchedCount: rescored.length, rankings: rescored, tiers, errors };
 }

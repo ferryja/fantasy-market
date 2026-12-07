@@ -1,16 +1,18 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState, type ChangeEvent } from "react";
 
 import {
   DEFAULT_RANKING_TIERS,
   initializeRankingsFromProjections,
   moveRanking,
+  parseRankingCsvImport,
   recalculateRankingScores,
   rankingConsistencyWarnings,
   suggestedRankingScore,
   tierForRank,
   type EditableRanking,
+  type RankingCsvImportPreview,
   type RankingTier,
 } from "../../lib/rankings";
 import {
@@ -51,6 +53,8 @@ export function MyRankings({
   const [draggedPlayerId, setDraggedPlayerId] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [importPreview, setImportPreview] = useState<RankingCsvImportPreview | null>(null);
+  const csvInputRef = useRef<HTMLInputElement>(null);
 
   const playerById = useMemo(() => new Map(players.map((player) => [player.playerId, player])), [players]);
   const projectionRankings = useMemo(
@@ -195,6 +199,38 @@ export function MyRankings({
     setStatus("Unsaved changes");
   }
 
+  async function previewCsvImport(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      setImportPreview(parseRankingCsvImport(await file.text(), players));
+      setStatus(null);
+    } catch (error) {
+      setImportPreview({
+        matchedCount: 0,
+        rankings: [],
+        tiers: [],
+        errors: [error instanceof Error ? error.message : "Could not read the CSV file."],
+      });
+    }
+  }
+
+  function closeImportPreview() {
+    setImportPreview(null);
+    if (csvInputRef.current) csvInputRef.current.value = "";
+  }
+
+  function confirmCsvImport() {
+    if (!importPreview || importPreview.errors.length || !importPreview.matchedCount) return;
+    setTiers(importPreview.tiers);
+    setRankings(importPreview.rankings);
+    setQuery("");
+    setPosition("ALL");
+    setPage(0);
+    setStatus(`Imported ${importPreview.matchedCount} players. Review the rankings, then Save rankings to persist them.`);
+    closeImportPreview();
+  }
+
   async function save() {
     setSaving(true);
     setStatus(null);
@@ -225,6 +261,14 @@ export function MyRankings({
         {editingEnabled ? (
           <div className="ranking-editor-actions">
             <button onClick={initialize} type="button">Initialize from projections</button>
+            <button onClick={() => csvInputRef.current?.click()} type="button">Import CSV</button>
+            <input
+              accept=".csv,text/csv"
+              className="ranking-csv-input"
+              onChange={previewCsvImport}
+              ref={csvInputRef}
+              type="file"
+            />
             <button disabled={saving} onClick={save} type="button">{saving ? "Saving…" : "Save rankings"}</button>
           </div>
         ) : (
@@ -235,6 +279,30 @@ export function MyRankings({
       {setupMessage ? <p className="trade-source-error">{setupMessage}</p> : null}
       {status ? <p aria-live="polite" className="ranking-save-status">{status}</p> : null}
       {warnings.length ? <p className="ranking-warning">{warnings.length} score-order conflict{warnings.length === 1 ? "" : "s"}. Review manual overrides.</p> : null}
+
+      {importPreview ? (
+        <section aria-label="CSV import preview" className="ranking-import-preview">
+          <header>
+            <div>
+              <span className="section-eyebrow">CSV import preview</span>
+              <h2>{importPreview.matchedCount} matched players · {importPreview.tiers.length} tiers · {importPreview.errors.length} errors</h2>
+            </div>
+            <button onClick={closeImportPreview} type="button">Cancel</button>
+          </header>
+          {importPreview.errors.length ? (
+            <ul>{importPreview.errors.map((error, index) => <li key={`${index}-${error}`}>{error}</li>)}</ul>
+          ) : (
+            <p>This will replace the current rankings when confirmed. It will not be saved until you use Save rankings.</p>
+          )}
+          <button
+            disabled={Boolean(importPreview.errors.length) || !importPreview.matchedCount}
+            onClick={confirmCsvImport}
+            type="button"
+          >
+            Confirm import
+          </button>
+        </section>
+      ) : null}
 
       <section className="ranking-tier-manager" aria-label="Ranking tiers">
         <header><h2>Tiers</h2>{editingEnabled ? <button onClick={addTier} type="button">Add tier</button> : null}</header>

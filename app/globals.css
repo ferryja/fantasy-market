@@ -1315,7 +1315,8 @@ h1 {
 .ranking-tier-manager,
 .ranking-editor-list,
 .ranking-unranked,
-.ranking-list-controls { border: 1px solid var(--line); background: var(--panel); padding: 20px; }
+.ranking-list-controls,
+.ranking-import-preview { border: 1px solid var(--line); background: var(--panel); padding: 20px; }
 .ranking-editor-toolbar,
 .ranking-tier-manager > header,
 .ranking-list-controls,
@@ -1326,6 +1327,11 @@ h1 {
 .ranking-editor-toolbar p,
 .ranking-unranked p { color: var(--muted); margin: 0; }
 .ranking-editor-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.ranking-csv-input { display: none; }
+.ranking-import-preview > header { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
+.ranking-import-preview h2 { margin: 4px 0 0; }
+.ranking-import-preview p { color: var(--muted); }
+.ranking-import-preview ul { max-height: 220px; overflow-y: auto; margin: 14px 0; padding: 12px 12px 12px 32px; border: 1px solid #735d27; background: #2d250e; color: #ffd878; }
 .ranking-editor-actions button:last-child,
 .ranking-tier-manager header button,
 .ranking-unranked button { background: var(--red); color: #fff; border-color: var(--red); }

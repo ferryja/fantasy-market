@@ -30,6 +30,8 @@ describe("MyRankings", () => {
     );
     expect(markup).toContain("Initialize from projections");
     expect(markup).toContain("Save rankings");
+    expect(markup).toContain("Import CSV");
+    expect(markup).toContain('accept=".csv,text/csv"');
     expect(markup).toContain("Add tier");
     expect(markup).toContain("Alpha Receiver rank");
     expect(markup).toContain("Alpha Receiver tier");
@@ -49,5 +51,6 @@ describe("MyRankings", () => {
     expect(markup).toContain("Editing is disabled here");
     expect(markup).toContain("Migration required");
     expect(markup).not.toContain("Save rankings");
+    expect(markup).not.toContain("Import CSV");
   });
 });
