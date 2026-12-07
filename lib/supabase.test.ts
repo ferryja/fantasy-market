@@ -372,6 +372,55 @@ describe("createSupabaseAdpRepository", () => {
     });
     expect(result).toEqual(new Map([["9509", "player-uuid-1"]]));
   });
+
+  it("normalizes defenses and skips unsupported positions before player upsert", async () => {
+    const acceptedPositions = new Set(["QB", "RB", "WR", "TE", "K", "DST"]);
+    const rpc = vi.fn().mockImplementation(
+      async (_name: string, args: { p_players: Array<{ external_id: string; position: string }> }) => {
+        const invalid = args.p_players.find((player) => !acceptedPositions.has(player.position));
+        if (invalid) {
+          return {
+            data: null,
+            error: { message: 'new row for relation "players" violates check constraint "players_position_check"' },
+          };
+        }
+        return {
+          data: args.p_players.map((player) => ({
+            external_id: player.external_id,
+            player_id: `canonical-${player.external_id}`,
+          })),
+          error: null,
+        };
+      },
+    );
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const repository = createSupabaseAdpRepository({ rpc } as unknown as SupabaseClient);
+    const providerPlayers: ProviderPlayer[] = [
+      { externalId: "1", firstName: "Runner", lastName: "One", fullName: "Runner One", position: "RB", team: "AAA" },
+      { externalId: "DEF-1", firstName: "Team", lastName: "Defense", fullName: "Team Defense", position: "DEF", team: "BBB" },
+      { externalId: "FB-1", firstName: "Fullback", lastName: "One", fullName: "Fullback One", position: "FB", team: "CCC" },
+    ];
+
+    const result = await repository.upsertPlayers("sleeper", providerPlayers);
+
+    expect(result).toEqual(new Map([
+      ["1", "canonical-1"],
+      ["DEF-1", "canonical-DEF-1"],
+    ]));
+    expect(rpc).toHaveBeenCalledWith("upsert_players_for_provider", {
+      p_provider: "sleeper",
+      p_players: expect.arrayContaining([
+        expect.objectContaining({ external_id: "1", position: "RB" }),
+        expect.objectContaining({ external_id: "DEF-1", position: "DST" }),
+      ]),
+    });
+    expect(rpc.mock.calls[0][1].p_players).toHaveLength(2);
+    expect(warn).toHaveBeenCalledWith(
+      "Skipped 1 player with unsupported positions before upsert",
+      [{ externalId: "FB-1", fullName: "Fullback One", position: "FB" }],
+    );
+    warn.mockRestore();
+  });
 });
 
 describe("createSupabaseTradeValueRepository", () => {

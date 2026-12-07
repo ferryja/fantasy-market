@@ -506,6 +506,14 @@ interface CanonicalPlayerRow {
     | null;
 }
 
+const DATABASE_PLAYER_POSITIONS = new Set(["QB", "RB", "WR", "TE", "K", "DST"]);
+
+function databasePlayerPosition(position: string): string | null {
+  const normalized = position.trim().toUpperCase();
+  const equivalent = normalized === "DEF" || normalized === "D/ST" ? "DST" : normalized;
+  return DATABASE_PLAYER_POSITIONS.has(equivalent) ? equivalent : null;
+}
+
 export function createSupabaseAdpRepository(
   client: SupabaseClient,
 ): GoogleSheetsEspnAdpRepository {
@@ -533,15 +541,33 @@ export function createSupabaseAdpRepository(
     },
 
     async upsertPlayers(provider: string, players: ProviderPlayer[]) {
-      const rows = players.map((player) => ({
-        external_id: player.externalId,
-        canonical_player_id: player.canonicalPlayerId ?? null,
-        first_name: player.firstName,
-        last_name: player.lastName,
-        full_name: player.fullName,
-        position: player.position,
-        team: player.team,
-      }));
+      const skippedPlayers: Array<{ externalId: string; fullName: string; position: string }> = [];
+      const rows = players.flatMap((player) => {
+        const position = databasePlayerPosition(player.position);
+        if (!position) {
+          skippedPlayers.push({
+            externalId: player.externalId,
+            fullName: player.fullName,
+            position: player.position,
+          });
+          return [];
+        }
+        return [{
+          external_id: player.externalId,
+          canonical_player_id: player.canonicalPlayerId ?? null,
+          first_name: player.firstName,
+          last_name: player.lastName,
+          full_name: player.fullName,
+          position,
+          team: player.team,
+        }];
+      });
+      if (skippedPlayers.length) {
+        console.warn(
+          `Skipped ${skippedPlayers.length} player${skippedPlayers.length === 1 ? "" : "s"} with unsupported positions before upsert`,
+          skippedPlayers,
+        );
+      }
       const playerIds = new Map<string, string>();
       const chunkSize = 500;
       for (let index = 0; index < rows.length; index += chunkSize) {
